@@ -1,0 +1,22 @@
+# Propriétaires par zone : GitHub les demande automatiquement comme relecteurs
+# d'une pull request qui modifie ces fichiers. Quand plusieurs lignes
+# correspondent à un fichier, la dernière gagne.
+
+# Par défaut : coordination, outillage, sécurité, documentation
+*                                                @MaleauBSN
+
+# Moteur d'itinéraire et fiabilité du chargement (Noé)
+/communaute/js/controllers/routeController.js    @no-wayyy
+/communaute/js/controllers/dataController.js     @no-wayyy
+
+# Graphe, plans, panel admin (Nicolas)
+/graph/                                          @SKamRa
+/plans/                                          @SKamRa
+/admin/                                          @SKamRa
+
+# Interface du panel communauté (William)
+/communaute/js/main.js                           @WilliamLefebvreAlma
+/communaute/js/map.js                            @WilliamLefebvreAlma
+/communaute/js/views/                            @WilliamLefebvreAlma
+/communaute/js/controllers/nodeController.js     @WilliamLefebvreAlma
+/communaute/style.css                            @WilliamLefebvreAlma
