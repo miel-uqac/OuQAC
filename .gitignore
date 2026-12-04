@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# Éditeur / outils locaux
+.vscode/settings.json
+.claude/
+
+# Sorties de génération locales (vidéos, decks)
+brag-output-*/
+
+# Node (outillage de tests, lint)
+node_modules/
+coverage/
+*.log
+
+# Secrets
+.env
+.env.*

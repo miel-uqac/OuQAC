@@ -1,0 +1,32 @@
+# Vérifications automatiques : analyse statique (ESLint) et tests (node --test).
+# Se déclenche sur chaque pull request et à chaque push sur la branche d'intégration.
+name: CI
+
+on:
+  pull_request:
+    branches: [projet-libre-8web101, main]
+  push:
+    branches: [projet-libre-8web101]
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Analyse statique (ESLint)
+        run: npm run lint
+
+      - name: Tests
+        run: npm test
