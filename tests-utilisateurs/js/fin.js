@@ -164,7 +164,11 @@ async function onSubmit(event) {
         elSubmit.disabled = false;
         // On stocke les réponses dans la session pour le téléchargement de secours
         session.final = payload;
-        try { localStorage.setItem('ouqac-test-session', JSON.stringify(session)); } catch {}
+        try {
+            localStorage.setItem('ouqac-test-session', JSON.stringify(session));
+        } catch {
+            // Stockage plein ou bloqué (navigation privée) : le téléchargement de secours reste possible
+        }
     }
 }
 

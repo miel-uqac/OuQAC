@@ -24,7 +24,7 @@ export default [
 
     // Code du navigateur : modules ES + Leaflet chargé par balise <script> (variable globale L)
     {
-        files: ['admin/**/*.js', 'communaute/**/*.js', 'shared/**/*.js'],
+        files: ['admin/**/*.js', 'communaute/**/*.js', 'shared/**/*.js', 'tests-utilisateurs/**/*.js'],
         languageOptions: {
             ecmaVersion: 'latest',
             sourceType: 'module',

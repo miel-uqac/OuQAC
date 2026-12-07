@@ -13,15 +13,15 @@ nécessaire : le runner lit l'état en continu.
 
 ### Scénario affiché au participant
 
-> Vous venez d'arriver à l'UQAC et vous êtes dans le local **P1-1**. Votre
-> prochain cours a lieu au local **P2-3**. Trouvez le chemin pour vous
+> Vous venez d'arriver à l'UQAC et vous êtes dans le local **P2-1**. Votre
+> prochain cours a lieu au local **P3-3**. Trouvez le chemin pour vous
 > rendre à votre cours.
 
 ### Critère de réussite (automatique)
 
 ```
-state.startNode?.name === "P1-1"
-&& state.endNode?.name === "P2-3"
+state.startNode?.name === "P2-1"
+&& state.endNode?.name === "P3-3"
 && state.activeRouteNodes.length > 0
 ```
 
@@ -31,7 +31,7 @@ state.startNode?.name === "P1-1"
 |---|---|
 | Succès | Critère rempli dans les 90 secondes |
 | Succès avec difficulté | Critère rempli, mais plus de 2 tentatives avant |
-| Échec | Un itinéraire est lancé mais pas entre `P1-1` et `P2-3` |
+| Échec | Un itinéraire est lancé mais pas entre `P2-1` et `P3-3` |
 | Abandon | Rien après 90 secondes, ou la personne annonce renoncer |
 
 Timeout : **90 secondes**. Pondération dans le total : 1 min visée.
@@ -40,15 +40,15 @@ Timeout : **90 secondes**. Pondération dans le total : 1 min visée.
 
 ### Scénario affiché au participant
 
-> Votre ami arrive en fauteuil roulant et doit se rendre du local **V1-1010**
-> au local **P2-3**. Trouvez un chemin qui lui convient.
+> Votre ami arrive en fauteuil roulant et doit se rendre du local **P2-2**
+> au local **P4-4**. Trouvez un chemin qui lui convient.
 
 ### Critère de réussite (automatique)
 
 ```
 state.routePrefPmr === true
-&& state.startNode?.name === "V1-1010"
-&& state.endNode?.name === "P2-3"
+&& state.startNode?.name === "P2-2"
+&& state.endNode?.name === "P4-4"
 && state.activeRouteNodes.length > 0
 ```
 
@@ -106,7 +106,7 @@ besoin.
 
 ## Vérifications avant de lancer les tests
 
-- [ ] Les noms `P1-1`, `P2-3`, `V1-1010`, `V2-1450` existent dans
-      `graph/graph.json` (vérifié le 2026-12-06).
+- [ ] Les noms `P2-1`, `P3-3`, `P2-2`, `P4-4`, `V2-1450` existent dans
+      `graph/graph.json` (vérifié le 2026-12-07, trajets existants y compris en PMR).
 - [ ] Les trois tâches sont réalisables à la souris et au tactile.
 - [ ] Un test pilote a été réalisé avec un coéquipier (cf. [05-script-accueil.md](05-script-accueil.md)).
