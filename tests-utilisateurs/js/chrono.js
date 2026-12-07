@@ -8,13 +8,24 @@
  * Un `pointerdown` couvre les clics souris, les touchers tactiles et le
  * stylet. On écoute en phase capture pour ne rien manquer, même si un
  * composant de l'application appelle `stopPropagation()`.
+ *
+ * On ne compte que les interactions avec l'application : les appuis sur
+ * le bouton T et dans les fenêtres du runner (consigne, résultat, SEQ)
+ * sont ignorés, sinon relire la consigne gonflerait le nombre de clics.
+ * C'est une information, pas une limite : aucune tâche ne s'arrête à un
+ * nombre de clics, seul le temps est borné.
  */
+
+const RUNNER_UI = '.tu-modal, .tu-task-btn';
 
 export class Chrono {
     constructor() {
         this._startAt = null;
         this._clicks = 0;
-        this._onDown = () => { this._clicks += 1; };
+        this._onDown = (event) => {
+            if (event.target instanceof Element && event.target.closest(RUNNER_UI)) return;
+            this._clicks += 1;
+        };
     }
 
     start() {

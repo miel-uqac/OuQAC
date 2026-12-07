@@ -2,7 +2,7 @@
 
 Le questionnaire final est **intégré dans l'application**, pas dans un
 Google Form. La page `tests-utilisateurs/fin.html` affiche les 10
-énoncés SUS, deux questions ouvertes et trois questions facultatives de
+énoncés SUS, quelques questions ouvertes et trois questions facultatives de
 contexte, puis envoie l'ensemble à **Formspree** (endpoint HTTPS
 gratuit, dashboard web + notification email).
 
@@ -46,11 +46,21 @@ comme colonnes dans Formspree) :
 - Identité : `sessionId`, `startedAt`, `finishedAt`, `userAgent`,
   `viewport`, `consentMode`, `tasksOrder`.
 - Pour chaque tâche : `task_T1_result`, `task_T1_time_s`,
-  `task_T1_clicks`, `task_T1_seq` (idem T2 à T4).
+  `task_T1_clicks`, `task_T1_seq`, `task_T1_recalls` et les compteurs de
+  trace `task_T1_trace_startChanges`, `_endChanges`, `_targetChanges`,
+  `_pmrToggles`, `_floorChanges`, `_routesComputed`, `_routesClosed`
+  (idem T2 à T4).
 - Score SUS : `susScore` (0 à 100), `susInterpretation` (Très bon /
   Acceptable / Moyen / Mauvais).
 - 10 réponses SUS : `sus1` à `sus10` (chacune un entier 1 à 5).
-- Questions ouvertes : `q_deroute`, `q_plu`, `q_magique`.
+- Questions ouvertes : `q_deroute`, `q_plu`, `q_boutons` (bouton ou
+  fonction essayé sans effet), `q_magique`.
+- `pilote` : `oui` si la session a été lancée avec
+  `tests-utilisateurs/?pilote=1` (essai de l'équipe, démo). L'objet du
+  courriel Formspree commence alors par `[PILOTE]`. **À filtrer avant toute
+  analyse.** Sans ce paramètre : `non`.
+- Un envoi réussi est mémorisé dans la session : recharger `fin.html`
+  affiche le merci au lieu du formulaire (pas de double envoi).
 - Contexte : `ctx_previous_use`, `ctx_map_skill`, `ctx_device`.
 - Archive complète JSON : `rawJson` (contient toute la session brute).
 

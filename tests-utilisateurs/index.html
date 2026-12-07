@@ -29,7 +29,7 @@
             <ul>
                 <li>Quatre tâches courtes, environ quatre minutes au total.</li>
                 <li>Après chaque tâche, une petite question (facile ou difficile).</li>
-                <li>À la fin, un court questionnaire de 10 questions et deux questions ouvertes.</li>
+                <li>À la fin, un court questionnaire de 10 questions et quelques questions ouvertes.</li>
             </ul>
         </section>
 
@@ -71,8 +71,18 @@
         const sessionId = newSessionId();
         document.getElementById('sessionId').textContent = sessionId;
 
+        // ?pilote=1 : essai de l'équipe (démo, répétition). L'envoi est marqué
+        // « pilote » pour être écarté de l'analyse.
+        const pilote = new URLSearchParams(location.search).get('pilote') === '1';
+        if (pilote) {
+            const note = document.createElement('p');
+            note.className = 'tu-note';
+            note.textContent = 'Mode pilote : cette session sera marquée et écartée de l’analyse.';
+            document.querySelector('.tu-session-note').after(note);
+        }
+
         document.getElementById('btn-commencer').addEventListener('click', () => {
-            createSession({ sessionId, mode: 'non-modere' });
+            createSession({ sessionId, mode: 'non-modere', pilote });
             location.href = `../communaute/?testSession=${encodeURIComponent(sessionId)}`;
         });
     </script>

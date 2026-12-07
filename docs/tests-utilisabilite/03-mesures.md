@@ -30,8 +30,9 @@ précision, cf. cours).
 | Mesure | Comment |
 |---|---|
 | Temps de la tâche | Chronomètre du runner, du premier affichage du scénario au critère de réussite (ou au timeout) |
-| Nombre de clics / taps | Compteur global du runner (listener `pointerdown` sur `document`) |
-| Nature des erreurs | Observation manuelle pour le modéré ; déduction depuis les transitions d'état pour le non modéré (ex. `startNode` défini puis effacé = retour en arrière) |
+| Nombre de clics / taps | Compteur du runner (listener `pointerdown` sur `document`). Seuls les appuis dans l'application comptent : le bouton T et les fenêtres du runner (consigne, résultat, SEQ) sont ignorés. C'est une information, pas une limite : seul le temps est borné par tâche. |
+| Relectures de la consigne | Nombre d'ouvertures du bouton T pendant la tâche (`recalls`). Beaucoup de relectures = consigne ou interface peu claire. |
+| Nature des erreurs | Trace de l'état de l'application toutes les 150 ms (`trace.js`) : changements de départ, d'arrivée et de lieu cherché, activations du mode PMR, changements de niveau, itinéraires calculés puis fermés. Un décompte élevé signale des tâtonnements. L'échantillonnage peut fusionner deux changements très rapprochés : à rapporter comme un ordre de grandeur. Pour le repli modéré, observation manuelle. |
 
 Pour les temps, on calcule la **médiane** sur les tâches **réussies**
 seulement (une personne très lente fausse la moyenne).
@@ -109,7 +110,11 @@ Un objet JSON de la forme :
       "result": "success",
       "durationMs": 48200,
       "clicks": 11,
-      "seq": 6
+      "seq": 6,
+      "recalls": 0,
+      "trace": { "startChanges": 1, "endChanges": 1, "targetChanges": 0,
+                 "pmrToggles": 0, "floorChanges": 2,
+                 "routesComputed": 1, "routesClosed": 0 }
     },
     { "…": "idem pour T2, T3, T4" }
   ],

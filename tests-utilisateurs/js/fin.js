@@ -46,6 +46,7 @@ if (!session) {
     buildSusInputs();
     elForm.addEventListener('submit', onSubmit);
     elDownload.addEventListener('click', () => downloadJson(session));
+    if (session.submittedAt) onSuccess(session.susScore);
 }
 
 elRestart.addEventListener('click', (e) => {
@@ -132,6 +133,7 @@ async function onSubmit(event) {
         susScore,
         qDeroute: (formData.get('q_deroute') || '').toString().trim(),
         qPlu: (formData.get('q_plu') || '').toString().trim(),
+        qBoutons: (formData.get('q_boutons') || '').toString().trim(),
         qMagique: (formData.get('q_magique') || '').toString().trim(),
         ctxPreviousUse: formData.get('ctx_previous_use') || '',
         ctxMapSkill: formData.get('ctx_map_skill') || '',
@@ -153,6 +155,14 @@ async function onSubmit(event) {
         if (!res.ok) {
             const text = await res.text().catch(() => '');
             throw new Error(`HTTP ${res.status} ${text}`);
+        }
+        // On retient l'envoi : un rechargement de la page ne doit pas permettre de renvoyer
+        session.submittedAt = new Date().toISOString();
+        session.susScore = susScore;
+        try {
+            localStorage.setItem('ouqac-test-session', JSON.stringify(session));
+        } catch {
+            // Navigation privée ou stockage plein : pas de blocage du double envoi, sans gravité
         }
         onSuccess(susScore);
     } catch (err) {
@@ -187,7 +197,7 @@ function setStatus(message, kind) {
     elStatus.className = `tu-form-status tu-form-status-${kind}`;
 }
 
-function buildPayload({ session, susAnswers, susScore, qDeroute, qPlu, qMagique, ctxPreviousUse, ctxMapSkill, ctxDevice }) {
+function buildPayload({ session, susAnswers, susScore, qDeroute, qPlu, qBoutons, qMagique, ctxPreviousUse, ctxMapSkill, ctxDevice }) {
     const flat = {
         sessionId: session.sessionId,
         startedAt: session.startedAt,
@@ -195,9 +205,11 @@ function buildPayload({ session, susAnswers, susScore, qDeroute, qPlu, qMagique,
         userAgent: session.userAgent,
         viewport: `${session.viewport?.width}x${session.viewport?.height}`,
         consentMode: session.consent?.mode || '',
+        pilote: session.pilote ? 'oui' : 'non',
         tasksOrder: (session.tasksOrder || []).join(', '),
         q_deroute: qDeroute,
         q_plu: qPlu,
+        q_boutons: qBoutons,
         q_magique: qMagique,
         ctx_previous_use: ctxPreviousUse,
         ctx_map_skill: ctxMapSkill,
@@ -212,6 +224,10 @@ function buildPayload({ session, susAnswers, susScore, qDeroute, qPlu, qMagique,
         flat[`task_${t.id}_time_s`] = Math.round((t.durationMs || 0) / 1000);
         flat[`task_${t.id}_clicks`] = t.clicks;
         flat[`task_${t.id}_seq`] = t.seq;
+        flat[`task_${t.id}_recalls`] = t.recalls ?? 0;
+        for (const [key, value] of Object.entries(t.trace || {})) {
+            flat[`task_${t.id}_trace_${key}`] = value;
+        }
     }
 
     // 10 réponses SUS à plat, sus1 .. sus10
@@ -221,7 +237,7 @@ function buildPayload({ session, susAnswers, susScore, qDeroute, qPlu, qMagique,
     flat.rawJson = JSON.stringify({ session, susAnswers, susScore });
 
     // Sujet lisible dans l'email de notif Formspree
-    flat._subject = `OùQAC - Réponse test ${session.sessionId}`;
+    flat._subject = `${session.pilote ? '[PILOTE] ' : ''}OùQAC - Réponse test ${session.sessionId}`;
 
     return flat;
 }

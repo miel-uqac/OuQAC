@@ -16,7 +16,7 @@
 
 const STORAGE_KEY = 'ouqac-test-session';
 
-export function createSession({ sessionId, mode = 'non-modere' } = {}) {
+export function createSession({ sessionId, mode = 'non-modere', pilote = false } = {}) {
     const session = {
         sessionId,
         startedAt: new Date().toISOString(),
@@ -24,6 +24,7 @@ export function createSession({ sessionId, mode = 'non-modere' } = {}) {
         userAgent: navigator.userAgent,
         viewport: { width: window.innerWidth, height: window.innerHeight },
         consent: { acceptedAt: new Date().toISOString(), mode },
+        pilote,
         tasksOrder: [],
         tasks: [],
     };

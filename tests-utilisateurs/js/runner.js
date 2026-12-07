@@ -33,6 +33,7 @@ import { Chrono } from './chrono.js';
 import { askSeq } from './seq.js';
 import { load, save } from './collecteur.js';
 import { closeModal, fadeOutPage } from './modal.js';
+import { Trace } from './trace.js';
 
 const POLL_MS = 500;
 const WAIT_GRAPH_TIMEOUT_MS = 15_000;
@@ -46,6 +47,7 @@ const current = {
     total: 0,
     chrono: null,
     onAbandon: null,
+    recalls: 0,
 };
 
 export async function startRunner() {
@@ -131,8 +133,11 @@ export async function startRunner() {
 async function runTask(task, state, pos, total) {
     const chrono = new Chrono();
     chrono.start();
+    const trace = new Trace(state);
+    trace.start();
 
     current.task = task;
+    current.recalls = 0;
     current.pos = pos;
     current.total = total;
     current.chrono = chrono;
@@ -162,6 +167,8 @@ async function runTask(task, state, pos, total) {
     });
 
     const { durationMs, clicks } = chrono.stop();
+    const traceCounts = trace.stop();
+    const recalls = current.recalls;
 
     // Ferme la modale de rappel si elle est restée ouverte
     document.querySelector('.tu-modal .tu-recall')?.closest('.tu-modal')?.remove();
@@ -172,7 +179,7 @@ async function runTask(task, state, pos, total) {
     current.task = null;
     current.chrono = null;
 
-    return { result: outcome, durationMs, clicks, seq };
+    return { result: outcome, durationMs, clicks, seq, recalls, trace: traceCounts };
 }
 
 // ============================================================
@@ -209,6 +216,7 @@ function updateTaskButton(btn, pos, total) {
 function openRecallModal() {
     if (!current.task || !current.chrono) return;
     if (document.querySelector('.tu-modal .tu-recall')) return;
+    current.recalls += 1;
 
     const modal = document.createElement('div');
     modal.className = 'tu-modal';
