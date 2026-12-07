@@ -38,8 +38,27 @@ import { map } from '../map.js';
 // ==========================================
 // GENERATIION DE L'ITINERAIRE
 // ==========================================
+
+// Coût réaliste d'un changement d'étage, exprimé en "mètres équivalents"
+// (la distance brute rendait un escalier quasi gratuit).
+// Hors mode PMR, l'escalier est PRIORITAIRE sur l'ascenseur : gravir un étage
+// à pied est généralement plus rapide que d'attendre une cabine.
+// En mode PMR, les escaliers sont de toute façon exclus du graphe (voir filtre PMR).
+const FLOOR_CHANGE_COST = {
+    ascenseurBase: 60,      // attente + trajet en cabine : pénalisé pour un usager valide
+    escalierBase: 10,       // léger surcoût de fatigue pour un étage à pied
+    escalierFactor: 1.5     // la distance du tronçon d'escalier compte un peu plus que la marche
+};
+
+// Index id -> nœud, construit une seule fois par recherche (évite les find() O(n) partout)
+function buildNodeIndex() {
+    const nodeById = new Map();
+    state.nodes.forEach(node => nodeById.set(node.userData.id, node));
+    return nodeById;
+}
+
 // Construit la liste d'adjacence
-function buildGraph() {
+function buildGraph(nodeById = buildNodeIndex()) {
     const graph = new Map();
 
     // Initialise un tableau vide pour chaque nœud
@@ -51,12 +70,35 @@ function buildGraph() {
     state.paths.forEach(path => {
         const u = path.userData.startNode;
         const v = path.userData.endNode;
-        let cost = parseFloat(path.userData.distance) || 1;
+        const nodeA = nodeById.get(u);
+        const nodeB = nodeById.get(v);
+        // Schéma v2 : distance est un nombre (mètres). Plus de fallback || 1 qui masquait les invalides.
+        let cost = Number(path.userData.distance);
+        if (!Number.isFinite(cost) || cost <= 0) return; // chemin invalide : ignoré, pas deviné
 
         // --- Filtre PMR ---
-        // Si l'utilisateur choisi PMR et que le chemin ne l'est pas, on l'ignore totalement
-        if (state.routePrefPmr && path.userData.isPmr === false) {
-            return; // Stoppe ici, ce chemin n'est pas ajouté au graphe
+        // Si l'utilisateur a choisi PMR :
+        // 1. on ignore les chemins non accessibles PMR ;
+        // 2. on exclut automatiquement tout chemin touchant un nœud escalier
+        //    (les 6 chemins isPmr=true actuels qui passent par des escaliers sont ainsi écartés,
+        //    et les nœuds escalier deviennent inatteignables puisqu'aucun chemin ne les relie).
+        // Les liens ascenseur sont conservés sur tous les étages : quand le floor 0 sera saisi,
+        // la chaîne ascenseur permettra automatiquement de rejoindre le RDC en mode PMR.
+        if (state.routePrefPmr) {
+            if (path.userData.isPmr === false) return;
+            if ((nodeA && nodeA.userData.type === 'escalier') || (nodeB && nodeB.userData.type === 'escalier')) return;
+        }
+
+        // --- Coût réaliste des changements d'étage ---
+        // Hors PMR, l'escalier est favorisé (coût faible) et l'ascenseur pénalisé
+        // par son temps d'attente ; en PMR les escaliers sont déjà exclus plus haut.
+        if (nodeA && nodeB && String(nodeA.userData.floor) !== String(nodeB.userData.floor)) {
+            const isElevator = nodeA.userData.type === 'ascenseur' || nodeB.userData.type === 'ascenseur';
+            if (isElevator) {
+                cost += FLOOR_CHANGE_COST.ascenseurBase;
+            } else {
+                cost = cost * FLOOR_CHANGE_COST.escalierFactor + FLOOR_CHANGE_COST.escalierBase;
+            }
         }
 
         // --- Pénalité d'Environnement ---
@@ -75,25 +117,68 @@ function buildGraph() {
     return graph;
 }
 
-// Calcul de l'heuristique entre un noeud A et B
-function heuristic(idA, idB) {
-    const nodeA = state.nodes.find(n => n.userData.id === idA);
-    const nodeB = state.nodes.find(n => n.userData.id === idB);
+// Calcul de l'heuristique entre un noeud A et B (via l'index id -> nœud)
+function heuristic(idA, idB, nodeById) {
+    const nodeA = nodeById.get(idA);
+    const nodeB = nodeById.get(idB);
     if (!nodeA || !nodeB) return 0;
-    
+
     // Fonction native de Leaflet pour calculer la distance
-    return map.distance(nodeA.getLatLng(), nodeB.getLatLng()); 
+    return map.distance(nodeA.getLatLng(), nodeB.getLatLng());
+}
+
+// File de priorité (tas min) pour l'openSet de A* : O(log n) au lieu du scan linéaire O(n²)
+class MinHeap {
+    constructor() {
+        this.items = []; // { id, priority }
+    }
+    get size() {
+        return this.items.length;
+    }
+    push(id, priority) {
+        const items = this.items;
+        items.push({ id, priority });
+        let i = items.length - 1;
+        while (i > 0) {
+            const parent = (i - 1) >> 1;
+            if (items[parent].priority <= items[i].priority) break;
+            [items[parent], items[i]] = [items[i], items[parent]];
+            i = parent;
+        }
+    }
+    pop() {
+        const items = this.items;
+        const top = items[0];
+        const last = items.pop();
+        if (items.length > 0) {
+            items[0] = last;
+            let i = 0;
+            for (;;) {
+                const left = 2 * i + 1;
+                const right = left + 1;
+                let smallest = i;
+                if (left < items.length && items[left].priority < items[smallest].priority) smallest = left;
+                if (right < items.length && items[right].priority < items[smallest].priority) smallest = right;
+                if (smallest === i) break;
+                [items[smallest], items[i]] = [items[i], items[smallest]];
+                i = smallest;
+            }
+        }
+        return top;
+    }
 }
 
 // L'algorithme A*
 export function calculateRoute(startNode, endNode) {
     if (!startNode || !endNode) return null;
 
-    const graph = buildGraph();
+    const nodeById = buildNodeIndex();
+    const graph = buildGraph(nodeById);
     const startId = startNode.userData.id;
     const endId = endNode.userData.id;
 
-    const openSet = new Set([startId]); // Nœuds à évaluer
+    const openSet = new MinHeap(); // Nœuds à évaluer, triés par F croissant
+    const closedSet = new Set();  // Nœuds déjà évalués
     const cameFrom = new Map(); // Pour reconstruire le chemin à la fin
 
     // Coût depuis le départ (G)
@@ -107,40 +192,38 @@ export function calculateRoute(startNode, endNode) {
     });
 
     gScore.set(startId, 0);
-    fScore.set(startId, heuristic(startId, endId));
+    fScore.set(startId, heuristic(startId, endId, nodeById));
+    openSet.push(startId, fScore.get(startId));
 
     while (openSet.size > 0) {
-        // Trouve le nœud dans openSet avec le F le plus bas
-        let currentId = null;
-        let lowestF = Infinity;
-        
-        for (const id of openSet) {
-            const score = fScore.get(id);
-            if (score < lowestF) {
-                lowestF = score;
-                currentId = id;
-            }
-        }
+        // Nœud de l'openSet avec le F le plus bas
+        const { id: currentId, priority } = openSet.pop();
+
+        // Entrée périmée (un meilleur F a déjà été trouvé depuis) ou nœud déjà traité
+        if (priority > fScore.get(currentId)) continue;
+        if (closedSet.has(currentId)) continue;
+        closedSet.add(currentId);
 
         // Si on est arrivé, on reconstruit le chemin
         if (currentId === endId) {
             return reconstructPath(cameFrom, currentId);
         }
 
-        openSet.delete(currentId);
         const neighbors = graph.get(currentId) || [];
-        
+
         // On analyse les voisins
         for (const neighbor of neighbors) {
             const neighborId = neighbor.target;
+            if (closedSet.has(neighborId)) continue;
             const tentativeGScore = gScore.get(currentId) + neighbor.cost;
 
             // Si c'est un meilleur chemin vers ce voisin
             if (tentativeGScore < gScore.get(neighborId)) {
                 cameFrom.set(neighborId, { prevId: currentId, path: neighbor.path });
                 gScore.set(neighborId, tentativeGScore);
-                fScore.set(neighborId, tentativeGScore + heuristic(neighborId, endId));
-                openSet.add(neighborId);
+                const newF = tentativeGScore + heuristic(neighborId, endId, nodeById);
+                fScore.set(neighborId, newF);
+                openSet.push(neighborId, newF);
             }
         }
     }
@@ -199,6 +282,7 @@ export function generateItinerarySteps(route) {
         const next = nodes[i + 1];
         const path = paths[i];
         const currentAngle = getBearing(current.getLatLng(), next.getLatLng());
+        const stepsBefore = steps.length;
 
         // Changement d'étage
         if (current.userData.floor !== next.userData.floor) {
@@ -262,6 +346,18 @@ export function generateItinerarySteps(route) {
                     angle: currentAngle
                 });
             }
+        }
+
+        // Étape de repli : chaque segment de l'itinéraire doit avoir au moins une étape,
+        // sinon la progression (slice sur pathIndex) saute des points et la ligne orange
+        // ne rejoint plus tous les nœuds.
+        if (steps.length === stepsBefore) {
+            steps.push({
+                text: "Continuer tout droit",
+                node: current,
+                pathIndex: i,
+                angle: currentAngle
+            });
         }
     }
 

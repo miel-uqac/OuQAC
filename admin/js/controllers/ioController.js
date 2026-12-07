@@ -47,6 +47,7 @@ export function generateGraphData() {
             name: "OùQAC - Map Data",
             date: new Date().toLocaleString('fr-CA'),
             version: CONFIG.APP_VERSION,
+            schemaVersion: 2, // v2 : distance en nombre (mètres)
             university: "UQAC"
         },
         nodes: state.nodes.map(n => ({
@@ -59,14 +60,19 @@ export function generateGraphData() {
             // Champs de lieu courant, écrits seulement s'ils ont une valeur utile
             ...getPlaceFields(n.userData)
         })),
-        paths: state.paths.map(p => ({
-            id: p.userData.id,
-            startNode: p.userData.startId,
-            endNode: p.userData.endId,
-            type: p.userData.type,
-            distance: p.userData.distManual || p.userData.distAuto,
-            isPmr: p.userData.pmr
-        }))
+        paths: state.paths.map(p => {
+            // Schéma v2 : distance exportée en nombre (mètres). distManual (si renseigné) prime sur distAuto.
+            const raw = (p.userData.distManual !== "" && p.userData.distManual !== undefined && p.userData.distManual !== null)
+                ? p.userData.distManual : p.userData.distAuto;
+            return {
+                id: p.userData.id,
+                startNode: p.userData.startId,
+                endNode: p.userData.endId,
+                type: p.userData.type,
+                distance: Number(raw),
+                isPmr: p.userData.pmr
+            };
+        })
     };
 }
 
@@ -86,6 +92,34 @@ export function exportGraph() {
     downloadAnchor.remove();
 }
 
+// Reconstruit le graphe (nœuds + chemins) à partir d'un objet JSON parsé.
+// Utilisé par l'import fichier, le localStorage et le chargement depuis le dépôt.
+function buildGraphFromData(data) {
+    // 1. Nettoyage
+    state.nodes.forEach(n => map.removeLayer(n));
+    state.paths.forEach(p => map.removeLayer(p));
+    resetState();
+
+    // 2. Reconstitution des nœuds
+    data.nodes.forEach(nData => {
+        const node = NodeCtrl.createNode(nData.lat, nData.lng, nData);
+        NodeCtrl.refreshNodeStyle(node, false);
+    });
+
+    // 3. Reconstruction des chemins
+    data.paths.forEach(pData => {
+        const nodeA = state.nodes.find(n => n.userData.id === pData.startNode);
+        const nodeB = state.nodes.find(n => n.userData.id === pData.endNode);
+        if (nodeA && nodeB) {
+            PathCtrl.createPath(nodeA, nodeB, pData);
+        }
+    });
+
+    // Refresh UI
+    filterMapElements(state.currentFloor);
+    UI.updateRoomList();
+}
+
 export function importGraph(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -94,30 +128,7 @@ export function importGraph(event) {
     reader.onload = function(e) {
         try {
             const data = JSON.parse(e.target.result);
-            
-            // 1. Nettoyage
-            state.nodes.forEach(n => map.removeLayer(n));
-            state.paths.forEach(p => map.removeLayer(p));
-            resetState();
-
-            // 2. Reconstuction des nœuds
-            data.nodes.forEach(nData => {
-                const node = NodeCtrl.createNode(nData.lat, nData.lng, nData);
-                NodeCtrl.refreshNodeStyle(node, false);
-            });
-
-            // 3. Reconstruction des chemins
-            data.paths.forEach(pData => {
-                const nodeA = state.nodes.find(n => n.userData.id === pData.startNode);
-                const nodeB = state.nodes.find(n => n.userData.id === pData.endNode);
-                if (nodeA && nodeB) {
-                    PathCtrl.createPath(nodeA, nodeB, pData);
-                }
-            });
-
-            // Refresh UI
-            filterMapElements(state.currentFloor);
-            UI.updateRoomList();
+            buildGraphFromData(data);
             alert(`Importation réussie : ${data.nodes.length} nœuds.`);
 
         } catch (err) {
@@ -126,6 +137,19 @@ export function importGraph(event) {
         }
     };
     reader.readAsText(file);
+}
+
+// D4 : Charge le graphe du dépôt (graph/graph.json) — la donnée de référence,
+// au lieu de démarrer sur le localStorage qui peut écraser la donnée du dépôt.
+export async function loadFromRepo() {
+    const response = await fetch('../graph/graph.json');
+    if (!response.ok) {
+        throw new Error(`Erreur HTTP ${response.status} sur graph.json`);
+    }
+    const data = await response.json();
+    buildGraphFromData(data);
+    saveToLocalStorage(); // on resynchronise le cache local avec le dépôt
+    return data.nodes.length;
 }
 
 // ==========================================
@@ -145,29 +169,7 @@ export function loadFromLocalStorage() {
 
     try {
         const data = JSON.parse(dataStr);
-        
-        // Nettoyage avant de charger
-        state.nodes.forEach(n => map.removeLayer(n));
-        state.paths.forEach(p => map.removeLayer(p));
-        resetState();
-
-        // Reconstruction des nœuds
-        data.nodes.forEach(nData => {
-            const node = NodeCtrl.createNode(nData.lat, nData.lng, nData);
-            NodeCtrl.refreshNodeStyle(node, false);
-        });
-
-        // Reconstruction des chemins
-        data.paths.forEach(pData => {
-            const nodeA = state.nodes.find(n => n.userData.id === pData.startNode);
-            const nodeB = state.nodes.find(n => n.userData.id === pData.endNode);
-            if (nodeA && nodeB) {
-                PathCtrl.createPath(nodeA, nodeB, pData);
-            }
-        });
-
-        filterMapElements(state.currentFloor);
-        UI.updateRoomList();
+        buildGraphFromData(data);
         console.log("Données chargées depuis le cache local.");
         return true;
 

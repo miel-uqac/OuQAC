@@ -89,7 +89,7 @@ map.on('click', function(e) {
 // BINDINGS (Attacher les événements HTML)
 // ==========================================
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     // Menu des catégories de lieux courants (avant tout chargement de nœud)
     UI.fillCategoryOptions(CONFIG.PLACE_CATEGORIES);
 
@@ -198,17 +198,35 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-save').onclick = IOCtrl.exportGraph;
     document.getElementById('btn-import').onclick = () => document.getElementById('import-file').click();
     document.getElementById('import-file').onchange = IOCtrl.importGraph;
+    // D4 : recharger à la demande le graphe du dépôt (donnée de référence)
+    document.getElementById('btn-load-repo').onclick = async () => {
+        try {
+            const count = await IOCtrl.loadFromRepo();
+            alert(`Graphe du dépôt chargé : ${count} nœuds.`);
+        } catch (err) {
+            console.error(err);
+            alert("Impossible de charger graph.json depuis le dépôt.");
+        }
+    };
+
+    // D5 : le sélecteur d'étages est généré dynamiquement depuis SHARED_CONFIG.PLANS
+    UI.buildFloorSelector();
 
     // Validation du graphe
     document.getElementById('btn-validate-graph').onclick = ValidationCtrl.runValidation;
     document.getElementById('btn-close-validation').onclick = UI.hideValidationReport;
 
     // Initialisation
-    // On essaie de charger les données du cache
-    const dataLoaded = IOCtrl.loadFromLocalStorage();
-    
-    // Si rien n'a été chargé on met à jour la liste vide
-    if (!dataLoaded) {
-        UI.updateRoomList();
+    // D4 : priorité au graphe du dépôt (graph.json), fallback sur le cache local
+    try {
+        await IOCtrl.loadFromRepo();
+        console.log("Graphe du dépôt chargé au démarrage.");
+    } catch (err) {
+        console.warn("Pas de graphe du dépôt, fallback localStorage :", err.message);
+        const dataLoaded = IOCtrl.loadFromLocalStorage();
+        // Si rien n'a été chargé on met à jour la liste vide
+        if (!dataLoaded) {
+            UI.updateRoomList();
+        }
     }
 });

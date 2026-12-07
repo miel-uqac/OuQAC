@@ -40,6 +40,47 @@
 
 import { CONFIG } from '../config.js';
 
+// ===================================
+// INDICATEUR DE CHARGEMENT & ERREUR DE DONNÉES
+// ==========================================
+export function showLoadingIndicator() {
+    document.getElementById('loading-overlay').classList.remove('hidden');
+}
+
+export function hideLoadingIndicator() {
+    document.getElementById('loading-overlay').classList.add('hidden');
+}
+
+// Bannière d'échec non bloquante avec bouton « Réessayer »
+export function showDataError(message, onRetry) {
+    const banner = document.getElementById('data-error');
+    document.getElementById('data-error-text').textContent = message;
+    const btnRetry = document.getElementById('btn-retry-load');
+    btnRetry.onclick = () => onRetry();
+    banner.classList.remove('hidden');
+}
+
+export function hideDataError() {
+    document.getElementById('data-error').classList.add('hidden');
+}
+
+// ==========================================
+// TOASTS (remplacent les alert() bloquants)
+// ==========================================
+export function showToast(message, type = 'info') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('visible'));
+    setTimeout(() => {
+        toast.classList.remove('visible');
+        setTimeout(() => toast.remove(), 350);
+    }, 3500);
+}
+
 // Rendu des résultats de recherche
 export function renderSearchResults(filteredNodes, container, selectCallback) {
     container.innerHTML = '';

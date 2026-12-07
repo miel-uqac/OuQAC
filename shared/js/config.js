@@ -135,6 +135,30 @@ export const SHARED_CONFIG = {
                 topRight: [48.421824, -71.052812],
                 bottomLeft: [48.421173, -71.052849]
             }
+        },
+        {
+            id: "pp_nv3",
+            name: "Pavillon Principal (Nv 3)",
+            floor: "3",
+            url: "../plans/pp/pp_nv3-cropped.svg",
+            // Empreinte identique à pp_nv1/nv2 (même bâtiment) — calibrage fin à valider sur le terrain
+            coords: {
+                topLeft: [48.420159, -71.051623],
+                topRight: [48.419420, -71.052355],
+                bottomLeft: [48.420616, -71.052670]
+            }
+        },
+        {
+            id: "pp_nv4",
+            name: "Pavillon Principal (Nv 4)",
+            floor: "4",
+            url: "../plans/pp/pp_nv4-cropped.svg",
+            // Empreinte identique à pp_nv1/nv2 (même bâtiment) — calibrage fin à valider sur le terrain
+            coords: {
+                topLeft: [48.420175, -71.051652],
+                topRight: [48.419438, -71.052382],
+                bottomLeft: [48.420619, -71.052672]
+            }
         }
     ]
 };

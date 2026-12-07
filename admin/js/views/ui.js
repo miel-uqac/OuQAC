@@ -40,6 +40,7 @@
 
 import { state } from '../state.js';
 import { map, setFloor, filterMapElements } from '../map.js';
+import { CONFIG } from '../config.js';
 import * as NodeCtrl from '../controllers/nodeController.js';
 import * as PathCtrl from '../controllers/pathController.js';
 import { changeMode } from '../main.js';
@@ -48,6 +49,29 @@ import { formatKeywords } from '../../../shared/js/places.js';
 // ==========================================
 // GESTION INTERFACE
 // ==========================================
+
+// D5 : Génère le sélecteur d'étages dynamiquement depuis SHARED_CONFIG.PLANS.
+// Les étages déclarés sans plan SVG sont listés mais désactivés (grisés).
+export function buildFloorSelector() {
+    const sel = document.getElementById('sel-layer');
+    if (!sel) return;
+
+    const floorsWithPlan = new Set(CONFIG.PLANS.map(p => String(p.floor)));
+    const maxFloor = Math.max(...CONFIG.PLANS.map(p => parseInt(p.floor, 10)));
+
+    sel.innerHTML = '';
+    for (let f = 0; f <= maxFloor; f++) {
+        const opt = document.createElement('option');
+        opt.value = String(f);
+        opt.textContent = f === 0 ? 'RDC (Étage 1)' : `Étage ${f + 1}`;
+        if (!floorsWithPlan.has(String(f))) {
+            opt.disabled = true;   // étage déclaré mais sans plan SVG
+            opt.textContent += ' (pas de plan)';
+        }
+        sel.appendChild(opt);
+    }
+    sel.value = String(state.currentFloor);
+}
 
 // Mise à jour des inputs du formulaire Nœud
 export function fillNodeForm(node) {

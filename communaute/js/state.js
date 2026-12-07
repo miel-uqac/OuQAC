@@ -26,6 +26,7 @@ export const state = {
     paths: [],
     currentFloor: "0",
     targetNode: null,
+    dataReady: false, // true quand graph.json est chargé et la recherche fonctionnelle
     
     // Variables pour l'itinéraire
     startNode: null,

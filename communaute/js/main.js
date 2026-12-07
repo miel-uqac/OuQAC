@@ -348,7 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.getElementById('btn-lets-go').addEventListener('click', () => {
-        if (!state.startNode || !state.endNode) return alert("Veuillez définir un départ et une arrivée.");
+        if (!state.startNode || !state.endNode) return UI.showToast("Veuillez définir un départ et une arrivée.", 'warning');
 
         const route = RouteCtrl.calculateRoute(state.startNode, state.endNode);
         if (route) {
@@ -362,7 +362,7 @@ document.addEventListener('DOMContentLoaded', () => {
             UI.toggleNavigationMode(true); // Cache tout le bas et ouvre le GPS
             updateNavigationUI();
         } else {
-            alert("Aucun itinéraire trouvé.");
+            UI.showToast("Aucun itinéraire trouvé.", 'error');
         }
     });
 

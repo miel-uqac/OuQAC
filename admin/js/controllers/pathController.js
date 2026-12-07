@@ -153,8 +153,8 @@ export function createPath(nodeA, nodeB, existingData = null) {
         startId: nodeA.userData.id,
         endId: nodeB.userData.id,
         type: type,
-        distAuto: distanceMeters.toFixed(2),
-        distManual: existingData ? existingData.distance : "", // Peut écraser l'auto
+        distAuto: Number(distanceMeters.toFixed(2)), // Schéma v2 : nombre, pas une chaîne
+        distManual: existingData && existingData.distance !== undefined ? existingData.distance : "", // Peut écraser l'auto
         pmr: pmr,
         floor: nodeA.userData.floor
     };
@@ -232,11 +232,11 @@ export function updatePathsAttachedToNode(node) {
             if (nStart && nEnd) {
                 path.setLatLngs([nStart.getLatLng(), nEnd.getLatLng()]);
                 // Mise à jour distance auto
-                path.userData.distAuto = map.distance(nStart.getLatLng(), nEnd.getLatLng()).toFixed(2);
+                path.userData.distAuto = Number(map.distance(nStart.getLatLng(), nEnd.getLatLng()).toFixed(2));
 
                 // Si ce chemin est celui actuellement sélectionné, on bouge aussi la ligne rouge
                 if (state.selectedPath === path && highlightLayer) {
-                    highlightLayer.setLatLngs(newLatLngs);
+                    highlightLayer.setLatLngs([nStart.getLatLng(), nEnd.getLatLng()]);
                 }
             }
         }

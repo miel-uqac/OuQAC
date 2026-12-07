@@ -1,0 +1,10 @@
+# Configuration de la publication GitHub Pages (build Jekyll "legacy").
+# Ces éléments ne sont pas nécessaires au site public et ne sont donc pas publiés.
+# Attention : un fichier .nojekyll désactiverait cette exclusion.
+exclude:
+  - "Prise en main"
+  - tests
+  - package.json
+  - package-lock.json
+  - eslint.config.js
+  - node_modules

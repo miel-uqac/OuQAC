@@ -7,9 +7,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OùQAC - Admin</title>
     
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-     integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-     crossorigin=""/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous"/>
      
     <link rel="stylesheet" href="style.css">
 </head>
@@ -82,7 +80,7 @@
                     </div>
                     <div class="form-group"><label>Coordonnées</label><input type="text" id="node-coords"></div>
                     
-                    <div class="form-group" id="node-interfloor-container" class="hidden">
+                    <div class="form-group hidden" id="node-interfloor-container">
                         <label>Chemins vers autres niveaux :</label>
                         <div id="node-interfloor-list"></div>
                     </div>
@@ -135,16 +133,17 @@
             <div id="actions">
                 <button class="btn-action" id="btn-save">Sauvegarder</button>
                 <button class="btn-action" id="btn-import">Importer</button>
+                <button class="btn-action" id="btn-load-repo" title="Recharger graph.json depuis le dépôt">Graphe du dépôt</button>
                 <button class="btn-action" id="btn-validate-graph">Valider le graphe</button>
-                <input type="file" id="import-file" style="display:none" accept=".json" onchange="importGraph(event)">
+                <input type="file" id="import-file" style="display:none" accept=".json">
             </div>
         </div>
 
         <div id="map"></div>
     </div>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/leaflet-imageoverlay-rotated@0.1.4/Leaflet.ImageOverlay.Rotated.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet-imageoverlay-rotated@0.1.4/Leaflet.ImageOverlay.Rotated.js" integrity="sha384-L8tcPnCeoDWDmXuAj45sCcADhTg1QeAa/ltjlNZcBibavGvBkobvKruXrnO17ubc" crossorigin="anonymous"></script>
     <script type="module" src="js/main.js"></script>
 </body>
 </html>

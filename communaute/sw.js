@@ -29,7 +29,7 @@
 const CACHE_PREFIX = 'ouqac-';
 
 // À incrémenter (v2, v3...) quand un plan SVG change ou quand PRECACHE_URLS change
-const CACHE_VERSION = 'ouqac-v1';
+const CACHE_VERSION = 'ouqac-v2';
 
 // Fichiers téléchargés à l'installation. Les chemins sont relatifs au dossier
 // de sw.js (communaute/), ce qui fonctionne aussi sous /OuQAC/ sur GitHub Pages.
@@ -65,8 +65,8 @@ const PRECACHE_URLS = [
     '../plans/pp/pp_nv0.svg',
     '../plans/pp/pp_nv1.svg',
     '../plans/pp/pp_nv2.svg',
-    '../plans/pp/pp_nv3.svg',
-    '../plans/pp/pp_nv4.svg',
+    '../plans/pp/pp_nv3-cropped.svg',
+    '../plans/pp/pp_nv4-cropped.svg',
     '../plans/ph/ph_nv0.svg',
     '../plans/ph/ph_nv1.svg',
     '../plans/ph/ph_nv2.svg',
