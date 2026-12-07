@@ -51,12 +51,29 @@ export function getCommonPlaces(nodes) {
         .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
 }
 
-// Vrai si la requête apparaît dans le nom ou dans un des mots-clés du nœud
+// Variante compacte : lettres et chiffres seulement, en minuscules.
+// "V2-1450", "v2 1450", "V2 - 1450" -> "v21450"
+// Permet de retrouver un code de salle quelle que soit la façon dont il est tapé.
+export function normalizeCode(text) {
+    return normalizeText(text).replace(/[^a-z0-9]/g, '');
+}
+
+// Vrai si la requête apparaît dans le nom ou dans un des mots-clés du nœud.
+// Deux passes : texte normalisé (accents, espaces) et code compact (sans espaces
+// ni tirets), pour que "v2 1450", "V2-1450" et "v21450" retrouvent tous "V2-1450".
 export function matchesSearch(node, query) {
     const q = normalizeText(query);
     if (q === '' || !node) return false;
     if (normalizeText(node.name).includes(q)) return true;
-    return Array.isArray(node.keywords) && node.keywords.some(keyword => normalizeText(keyword).includes(q));
+
+    const qCode = normalizeCode(query);
+    if (qCode !== '' && normalizeCode(node.name).includes(qCode)) return true;
+
+    return Array.isArray(node.keywords) && node.keywords.some(keyword => {
+        const nk = normalizeText(keyword);
+        if (nk.includes(q)) return true;
+        return qCode !== '' && normalizeCode(keyword).includes(qCode);
+    });
 }
 
 // Types de nœuds que l'on peut chercher comme destination

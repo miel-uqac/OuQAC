@@ -15,7 +15,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    normalizeText, getCommonPlaces, matchesSearch, isSearchable,
+    normalizeText, normalizeCode, getCommonPlaces, matchesSearch, isSearchable,
     parseKeywords, formatKeywords, getPlaceFields
 } from '../shared/js/places.js';
 
@@ -66,6 +66,22 @@ test('matchesSearch trouve par mot-clé', () => {
 test('matchesSearch refuse une requête vide', () => {
     assert.equal(matchesSearch(node('Cafétéria'), '   '), false);
     assert.equal(matchesSearch(null, 'caf'), false);
+});
+
+test('normalizeCode ne garde que les lettres et chiffres', () => {
+    assert.equal(normalizeCode('V2-1450'), 'v21450');
+    assert.equal(normalizeCode('v2 1450'), 'v21450');
+    assert.equal(normalizeCode('  V2 - 1450 '), 'v21450');
+    assert.equal(normalizeCode(''), '');
+});
+
+test('matchesSearch retrouve un code de salle même sans tiret ni espace', () => {
+    const v = node('V2-1450');
+    assert.equal(matchesSearch(v, 'V2-1450'), true);
+    assert.equal(matchesSearch(v, 'v2 1450'), true);
+    assert.equal(matchesSearch(v, 'v21450'), true);
+    assert.equal(matchesSearch(v, '1450'), true);
+    assert.equal(matchesSearch(v, 'V3-1450'), false);
 });
 
 test('parseKeywords découpe sur les virgules et ignore les vides', () => {
