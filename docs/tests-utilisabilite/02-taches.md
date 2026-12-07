@@ -139,16 +139,16 @@ La consigne ne nomme pas le bouton (« Extérieur » est une icône de météo
 dans le panneau Itinéraire, à côté de l'icône de maison pour « Intérieur »).
 La tâche mesure donc la découvrabilité de ce choix.
 
-### Limite connue des données (à écrire dans le rapport)
+### Données utilisées (à écrire dans le rapport)
 
-Le graphe actuel (`graph/graph.json` après la PR #14) ne contient **aucun
-chemin extérieur** : les 67 chemins sont de type `indoor`. Avant #14, il y en
-avait 3 (V1-Ext-Sortie-1 / V1-Rue-1, V1-Rue-1 / P1-Rue-1, P1-Sortie-1 /
-P1-Rue-1). Conséquence : choisir « Extérieur » ne change aucun itinéraire,
-la tâche peut être « réussie » sans que la personne voie la moindre
-différence. Les commentaires et le SEQ de cette tâche sont à lire avec cette
-réserve. Pistes : ajouter des chemins extérieurs au graphe, ou griser le choix
-tant qu'il n'a pas d'effet.
+Le graphe de la branche (`graph/graph.json`, 83 nœuds et 90 chemins) fusionne
+celui de la PR #14 et l'ancien graphe du niveau 1, qui contient les 3 chemins
+extérieurs (V1-Ext-Sortie-1 / V1-Rue-1, V1-Rue-1 / P1-Rue-1, P1-Sortie-1 /
+P1-Rue-1). Sans eux, choisir « Extérieur » ne change aucun itinéraire (c'était
+le cas avec le graphe de la PR #14 seul). Vérifié le 2026-12-07 : de P2-1 à
+V2-1450, « Intérieur » passe par la passerelle (aucun chemin extérieur) et
+« Extérieur » passe par la rue (3 chemins extérieurs). Le participant voit donc
+une vraie différence après son choix.
 
 ### Résultats possibles
 
