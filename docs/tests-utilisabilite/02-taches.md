@@ -1,8 +1,8 @@
 # 02 Tâches et scénarios
 
-Quatre tâches, formulées en scénarios (contexte + objectif), sans jamais
+Cinq tâches, formulées en scénarios (contexte + objectif), sans jamais
 indiquer où cliquer. L'ordre est randomisé entre participants pour éviter
-l'effet d'apprentissage sur la première tâche. Durée visée : environ 4
+l'effet d'apprentissage sur la première tâche. Durée visée : environ 5
 minutes au total.
 
 Les critères de réussite sont évalués en observant l'objet `state` du module
@@ -119,6 +119,48 @@ de niveau ») propose aussi les niveaux 5 à 7, qui n'ont pas de plan.
 
 Timeout : **45 secondes**. Pondération : 15 s visée.
 
+## T5. Passer par l'extérieur (moyen)
+
+### Scénario affiché au participant
+
+> Il fait très beau. Vous allez du local **P2-1** au local **V2-1450** et,
+> si c'est possible, vous préférez passer par l'extérieur.
+
+### Critère de réussite (automatique)
+
+```
+state.routePrefEnvironment === "outdoor"
+&& state.startNode?.name === "P2-1"
+&& state.endNode?.name === "V2-1450"
+&& state.activeRouteNodes.length > 0
+```
+
+La consigne ne nomme pas le bouton (« Extérieur » est une icône de météo
+dans le panneau Itinéraire, à côté de l'icône de maison pour « Intérieur »).
+La tâche mesure donc la découvrabilité de ce choix.
+
+### Limite connue des données (à écrire dans le rapport)
+
+Le graphe actuel (`graph/graph.json` après la PR #14) ne contient **aucun
+chemin extérieur** : les 67 chemins sont de type `indoor`. Avant #14, il y en
+avait 3 (V1-Ext-Sortie-1 / V1-Rue-1, V1-Rue-1 / P1-Rue-1, P1-Sortie-1 /
+P1-Rue-1). Conséquence : choisir « Extérieur » ne change aucun itinéraire,
+la tâche peut être « réussie » sans que la personne voie la moindre
+différence. Les commentaires et le SEQ de cette tâche sont à lire avec cette
+réserve. Pistes : ajouter des chemins extérieurs au graphe, ou griser le choix
+tant qu'il n'a pas d'effet.
+
+### Résultats possibles
+
+| Résultat | Condition |
+|---|---|
+| Succès | « Extérieur » choisi et itinéraire P2-1 vers V2-1450 lancé dans les 90 secondes |
+| Succès avec difficulté | Critère atteint après plusieurs bascules (voir `task_T5_trace_*`) |
+| Échec | Itinéraire lancé sans choisir « Extérieur » |
+| Abandon | Rien après 90 secondes |
+
+Timeout : **90 secondes**. Pondération : 40 s visée.
+
 ## Entre chaque tâche
 
 - Message neutre : « Merci. Tâche suivante. »
@@ -137,5 +179,5 @@ besoin.
 
 - [ ] Les noms `P2-1`, `P3-3`, `P2-2`, `P4-4`, `V2-1450` existent dans
       `graph/graph.json` (vérifié le 2026-12-07, trajets existants y compris en PMR).
-- [ ] Les quatre tâches sont réalisables à la souris et au tactile.
+- [ ] Les cinq tâches sont réalisables à la souris et au tactile.
 - [ ] Un test pilote a été réalisé avec un coéquipier (cf. [05-script-accueil.md](05-script-accueil.md)).

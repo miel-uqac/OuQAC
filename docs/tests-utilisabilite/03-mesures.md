@@ -116,7 +116,7 @@ Un objet JSON de la forme :
                  "pmrToggles": 0, "floorChanges": 2,
                  "routesComputed": 1, "routesClosed": 0 }
     },
-    { "…": "idem pour T2, T3, T4" }
+    { "…": "idem pour T2 à T5" }
   ],
   "comments": null
 }

@@ -45,9 +45,9 @@ quoi s'attendre.
 
 ## Ordre des tâches
 
-Les quatre tâches sont présentées dans un ordre **aléatoire** par
+Les cinq tâches sont présentées dans un ordre **aléatoire** par
 participant, pour éviter l'effet d'apprentissage sur la première. Chaque
-participant voit quand même les quatre tâches, dans un ordre qui lui est
+participant voit quand même les cinq tâches, dans un ordre qui lui est
 propre, enregistré dans ses métadonnées.
 
 ## Participants prévus

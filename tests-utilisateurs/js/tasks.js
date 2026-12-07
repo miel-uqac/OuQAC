@@ -6,7 +6,7 @@
  * ====================================================================
  *
  * Chaque tâche expose :
- * - id         : identifiant court (T1 à T4)
+ * - id         : identifiant court (T1 à T5)
  * - title      : libellé court pour le bandeau de progression
  * - scenario   : consigne affichée au participant, sans mode d'emploi
  * - timeoutMs  : limite de temps avant abandon automatique
@@ -65,5 +65,18 @@ export const tasks = [
         timeoutMs: 45_000,
         // setFloor() stocke le niveau en chaîne ("0" à "4") dans state.currentFloor
         check: (s) => String(s.currentFloor) === '4',
+    },
+    {
+        id: 'T5',
+        title: "Passer par l'extérieur",
+        scenario: "Il fait très beau. Vous allez du local P2-1 au local V2-1450 et, si c'est possible, vous préférez passer par l'extérieur.",
+        timeoutMs: 90_000,
+        // Le critère mesure le choix « Extérieur » + un itinéraire lancé. Le graphe
+        // actuel n'a aucun chemin extérieur : l'itinéraire ne change pas (voir 02-taches.md).
+        check: (s) =>
+            s.routePrefEnvironment === 'outdoor' &&
+            nodeName(s.startNode) === 'P2-1' &&
+            nodeName(s.endNode) === 'V2-1450' &&
+            (s.activeRouteNodes?.length ?? 0) > 0,
     },
 ];

@@ -49,7 +49,7 @@ comme colonnes dans Formspree) :
   `task_T1_clicks`, `task_T1_seq`, `task_T1_recalls` et les compteurs de
   trace `task_T1_trace_startChanges`, `_endChanges`, `_targetChanges`,
   `_pmrToggles`, `_floorChanges`, `_routesComputed`, `_routesClosed`
-  (idem T2 à T4).
+  (idem T2 à T5).
 - Score SUS : `susScore` (0 à 100), `susInterpretation` (Très bon /
   Acceptable / Moyen / Mauvais).
 - 10 réponses SUS : `sus1` à `sus10` (chacune un entier 1 à 5).
