@@ -1,0 +1,348 @@
+/* ====================================================================
+ * OùQAC - Runner de tests d'utilisabilité
+ * FICHIER : style.css
+ * RÔLE : Styles autonomes du runner (bandeau, modales, pages accueil/fin)
+ * ====================================================================
+ *
+ * Préfixe `tu-` partout pour éviter tout conflit avec les classes du
+ * panel communauté ou du panel admin. La feuille est chargée :
+ * - sur index.html et fin.html, via <link> direct ;
+ * - sur /communaute/?testSession=…, injectée par bootstrap.js.
+ */
+
+:root {
+    --tu-bg: #ffffff;
+    --tu-text: #1f2937;
+    --tu-muted: #6b7280;
+    --tu-primary: #6b8915;       /* vert OùQAC (meta theme-color de la PWA) */
+    --tu-primary-hover: #5a7311;
+    --tu-success: #16a34a;
+    --tu-warning: #f59e0b;
+    --tu-danger: #dc2626;
+    --tu-card: #f9fafb;
+    --tu-border: #e5e7eb;
+    --tu-shadow: 0 10px 30px rgba(0, 0, 0, .15);
+    --tu-radius: 10px;
+}
+
+/* ============================================================
+ * Pages accueil et fin
+ * ============================================================ */
+
+body.tu-page {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--tu-text);
+    background: var(--tu-bg);
+    line-height: 1.5;
+}
+
+.tu-page-wrap {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 24px 20px 48px;
+}
+
+.tu-page h1 {
+    font-size: 1.75rem;
+    margin: 12px 0 8px;
+}
+
+.tu-page h2 {
+    font-size: 1.1rem;
+    margin: 0 0 8px;
+}
+
+.tu-lead {
+    color: var(--tu-muted);
+    margin-bottom: 20px;
+}
+
+.tu-card {
+    background: var(--tu-card);
+    border: 1px solid var(--tu-border);
+    border-radius: var(--tu-radius);
+    padding: 14px 16px;
+    margin-bottom: 14px;
+}
+
+.tu-card p:last-child, .tu-card ul:last-child {
+    margin-bottom: 0;
+}
+
+.tu-card ul {
+    padding-left: 20px;
+    margin: 6px 0;
+}
+
+.tu-actions {
+    margin-top: 24px;
+    text-align: center;
+}
+
+.tu-session-note {
+    color: var(--tu-muted);
+    font-size: 0.9rem;
+    margin-top: 10px;
+}
+
+.tu-note {
+    color: var(--tu-muted);
+    font-size: 0.9rem;
+}
+
+.tu-btn {
+    display: inline-block;
+    font-size: 1rem;
+    padding: 12px 18px;
+    border-radius: var(--tu-radius);
+    border: 1px solid var(--tu-border);
+    background: #ffffff;
+    color: var(--tu-text);
+    cursor: pointer;
+    text-decoration: none;
+    font-family: inherit;
+}
+
+.tu-btn:hover {
+    background: var(--tu-card);
+}
+
+.tu-btn-primary {
+    background: var(--tu-primary);
+    color: #ffffff;
+    border-color: var(--tu-primary);
+}
+
+.tu-btn-primary:hover {
+    background: var(--tu-primary-hover);
+    border-color: var(--tu-primary-hover);
+}
+
+.tu-btn-ghost {
+    background: transparent;
+    color: var(--tu-primary);
+    border-color: var(--tu-primary);
+}
+
+.tu-btn[disabled] {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.tu-json {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 12px;
+    border-radius: 8px;
+    overflow: auto;
+    max-height: 260px;
+    font-size: 0.8rem;
+    line-height: 1.4;
+}
+
+code {
+    background: #eef2ff;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.9em;
+}
+
+/* ============================================================
+ * Bandeau de tâche (en haut de /communaute/?testSession=)
+ * ============================================================ */
+
+.tu-banner {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: #1f2937;
+    color: #ffffff;
+    padding: 10px 14px 12px;
+    z-index: 10000;
+    box-shadow: var(--tu-shadow);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.35;
+}
+
+.tu-banner-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.85rem;
+    margin-bottom: 6px;
+}
+
+.tu-position {
+    font-weight: 600;
+}
+
+.tu-elapsed {
+    font-variant-numeric: tabular-nums;
+    margin-left: auto;
+    color: #d1d5db;
+}
+
+.tu-abandon {
+    background: transparent;
+    color: #fca5a5;
+    border: 1px solid #fca5a5;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.tu-abandon:hover {
+    background: rgba(252, 165, 165, 0.1);
+}
+
+.tu-scenario {
+    font-size: 0.95rem;
+    color: #f9fafb;
+}
+
+/* Pousse le reste du panel en bas pour ne pas être recouvert.
+ * On vise 90 px de bandeau grand max.
+ */
+body:has(.tu-banner) #app {
+    padding-top: 92px;
+    box-sizing: border-box;
+}
+
+/* ============================================================
+ * Flash de résultat (succès / timeout / abandon)
+ * ============================================================ */
+
+.tu-flash {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    padding: 20px 28px;
+    border-radius: var(--tu-radius);
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: #ffffff;
+    z-index: 10001;
+    box-shadow: var(--tu-shadow);
+    animation: tu-fade-in 150ms ease-out;
+}
+
+.tu-flash-success { background: var(--tu-success); }
+.tu-flash-timeout { background: var(--tu-warning); }
+.tu-flash-abandon { background: var(--tu-muted); }
+
+@keyframes tu-fade-in {
+    from { opacity: 0; transform: translate(-50%, -40%); }
+    to   { opacity: 1; transform: translate(-50%, -50%); }
+}
+
+/* ============================================================
+ * Petite pause entre deux tâches
+ * ============================================================ */
+
+.tu-break {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(0, 0, 0, 0.75);
+    color: #ffffff;
+    padding: 12px 18px;
+    border-radius: 8px;
+    z-index: 10001;
+    font-size: 1rem;
+}
+
+/* ============================================================
+ * Modale SEQ
+ * ============================================================ */
+
+.tu-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10002;
+    padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.tu-modal-content {
+    background: #ffffff;
+    color: var(--tu-text);
+    border-radius: var(--tu-radius);
+    padding: 20px 20px 24px;
+    max-width: 560px;
+    width: 100%;
+    box-shadow: var(--tu-shadow);
+}
+
+.tu-modal-content h2 {
+    font-size: 1.1rem;
+    margin: 0 0 16px;
+    text-align: center;
+}
+
+.tu-seq-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 10px;
+}
+
+.tu-seq-label {
+    color: var(--tu-muted);
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.tu-seq-label-left { text-align: right; }
+.tu-seq-label-right { text-align: left; }
+
+.tu-seq-scale {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.tu-seq-btn {
+    appearance: none;
+    border: 1px solid var(--tu-border);
+    background: #ffffff;
+    color: var(--tu-text);
+    border-radius: 8px;
+    padding: 12px 0;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    min-height: 44px; /* cible tactile confortable (WCAG 2.5.5) */
+}
+
+.tu-seq-btn:hover, .tu-seq-btn:focus {
+    background: var(--tu-primary);
+    color: #ffffff;
+    border-color: var(--tu-primary);
+    outline: none;
+}
+
+/* ============================================================
+ * Petits écrans
+ * ============================================================ */
+
+@media (max-width: 480px) {
+    .tu-seq-row {
+        grid-template-columns: 1fr;
+        text-align: center;
+    }
+    .tu-seq-label-left, .tu-seq-label-right {
+        text-align: center;
+    }
+    .tu-page h1 { font-size: 1.5rem; }
+}

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Test d'utilisabilité d'OùQAC</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="../communaute/icons/icon.svg" type="image/svg+xml">
+</head>
+<body class="tu-page">
+    <main class="tu-page-wrap">
+        <h1>Test d'utilisabilité d'OùQAC</h1>
+        <p class="tu-lead">
+            Bonjour, merci d'accepter de nous aider. OùQAC est un site web
+            cartographique pour se repérer sur le campus de l'UQAC,
+            développé par une équipe du cours 8WEB101. Ce test fait partie
+            de l'évaluation du cours.
+        </p>
+
+        <section class="tu-card">
+            <h2>Ce que nous testons</h2>
+            <p>Nous testons le site web, <strong>pas vous</strong>. Si vous
+            bloquez, c'est le site qui a un problème, pas vous. Il n'y a
+            pas de mauvaise réponse.</p>
+        </section>
+
+        <section class="tu-card">
+            <h2>Ce qui se passe</h2>
+            <ul>
+                <li>Trois tâches courtes, environ trois minutes au total.</li>
+                <li>Après chaque tâche, une petite question (facile ou difficile).</li>
+                <li>À la fin, un court questionnaire de 10 questions et deux questions ouvertes.</li>
+            </ul>
+        </section>
+
+        <section class="tu-card">
+            <h2>Ce qui est enregistré</h2>
+            <p>Le temps que vous mettez, le nombre de clics ou de touchers,
+            le résultat de chaque tâche, et vos réponses au questionnaire.
+            Rien d'autre. <strong>Pas votre nom, pas votre adresse courriel,
+            pas de vidéo, pas de son.</strong></p>
+        </section>
+
+        <section class="tu-card">
+            <h2>Ce qui en est fait</h2>
+            <p>Les données servent au rapport du cours, interne à l'équipe
+            et à l'enseignant. Elles ne sont pas publiées sur Internet.</p>
+        </section>
+
+        <section class="tu-card">
+            <h2>Vous pouvez arrêter à tout moment</h2>
+            <p>Sans avoir à vous justifier. Fermez simplement l'onglet.</p>
+        </section>
+
+        <div class="tu-actions">
+            <button id="btn-commencer" class="tu-btn tu-btn-primary" type="button">
+                J'ai compris, commencer le test
+            </button>
+            <p class="tu-session-note">
+                Identifiant de votre session : <code id="sessionId">...</code>
+            </p>
+        </div>
+    </main>
+
+    <script type="module">
+        import { createSession, newSessionId, clear } from './js/collecteur.js';
+
+        // On remet à zéro toute session précédente (une seule session par navigateur)
+        clear();
+
+        const sessionId = newSessionId();
+        document.getElementById('sessionId').textContent = sessionId;
+
+        document.getElementById('btn-commencer').addEventListener('click', () => {
+            createSession({ sessionId, mode: 'non-modere' });
+            location.href = `../communaute/?testSession=${encodeURIComponent(sessionId)}`;
+        });
+    </script>
+</body>
+</html>

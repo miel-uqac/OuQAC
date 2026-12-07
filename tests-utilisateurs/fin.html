@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Merci - Test d'OùQAC</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="../communaute/icons/icon.svg" type="image/svg+xml">
+</head>
+<body class="tu-page">
+    <main class="tu-page-wrap">
+        <h1>Merci.</h1>
+        <p class="tu-lead">
+            Vos réponses sont enregistrées dans votre navigateur. Il reste
+            deux étapes rapides pour clôturer votre session.
+        </p>
+
+        <section class="tu-card">
+            <h2>1. Questionnaire final</h2>
+            <p>Dix énoncés standards (System Usability Scale) et deux
+            questions ouvertes. Environ deux minutes.</p>
+            <p>
+                <a
+                    id="link-sus"
+                    class="tu-btn tu-btn-primary"
+                    href="#"
+                    target="_blank"
+                    rel="noopener">
+                    Répondre au questionnaire
+                </a>
+            </p>
+            <p class="tu-note">
+                Indiquez votre identifiant de session dans la première
+                question du formulaire : <code id="sessionId">...</code>
+            </p>
+        </section>
+
+        <section class="tu-card">
+            <h2>2. Envoyer vos mesures à l'équipe</h2>
+            <p>Téléchargez ce petit fichier JSON (il contient les temps,
+            les clics, les SEQ, aucune donnée personnelle) et envoyez-le à
+            l'équipe par Discord ou courriel.</p>
+            <p>
+                <button id="btn-download" class="tu-btn" type="button">
+                    Télécharger mes mesures (JSON)
+                </button>
+            </p>
+            <p class="tu-note">
+                Vous pouvez aussi visualiser le contenu ci-dessous avant de l'envoyer.
+            </p>
+            <pre id="session-preview" class="tu-json"></pre>
+        </section>
+
+        <section class="tu-card">
+            <h2>Recommencer ?</h2>
+            <p>Si vous souhaitez refaire le test avec une nouvelle session
+            (par exemple pour une autre personne qui emprunte le même
+            appareil), le bouton ci-dessous efface la session courante.</p>
+            <p>
+                <a href="./" class="tu-btn tu-btn-ghost" id="btn-restart">
+                    Nouvelle session
+                </a>
+            </p>
+        </section>
+    </main>
+
+    <script type="module">
+        import { load, downloadJson, clear } from './js/collecteur.js';
+
+        // À remplacer par le vrai lien Google Form une fois créé
+        const SUS_FORM_URL = 'https://forms.gle/REMPLACER-PAR-LE-LIEN';
+
+        const session = load();
+        const previewEl = document.getElementById('session-preview');
+        const sessionIdEl = document.getElementById('sessionId');
+        const linkSus = document.getElementById('link-sus');
+        const btnDownload = document.getElementById('btn-download');
+        const btnRestart = document.getElementById('btn-restart');
+
+        if (!session) {
+            previewEl.textContent = 'Aucune session trouvée dans ce navigateur.';
+            btnDownload.disabled = true;
+            sessionIdEl.textContent = 'inconnu';
+            linkSus.href = SUS_FORM_URL;
+        } else {
+            sessionIdEl.textContent = session.sessionId;
+            previewEl.textContent = JSON.stringify(session, null, 2);
+            linkSus.href = SUS_FORM_URL;
+            btnDownload.addEventListener('click', () => downloadJson(session));
+        }
+
+        btnRestart.addEventListener('click', (e) => {
+            e.preventDefault();
+            clear();
+            location.href = './';
+        });
+    </script>
+</body>
+</html>

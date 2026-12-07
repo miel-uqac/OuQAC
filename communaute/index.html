@@ -179,5 +179,10 @@
     <!-- PWA : enregistrement du service worker (fonctionnement hors ligne) -->
     <script src="js/pwa.js" defer></script>
     <script type="module" src="js/main.js"></script>
+
+    <!-- Runner des tests d'utilisabilité : n'agit que si l'URL contient
+         ?testSession=…, sinon ne touche à rien. Voir
+         tests-utilisateurs/ et docs/tests-utilisabilite/. -->
+    <script type="module" src="../tests-utilisateurs/js/bootstrap.js"></script>
 </body>
 </html>

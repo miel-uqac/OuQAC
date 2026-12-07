@@ -1,0 +1,236 @@
+/**
+ * ====================================================================
+ * OùQAC - Runner de tests d'utilisabilité
+ * FICHIER : runner.js
+ * RÔLE : Orchestration du parcours (tâches, chrono, SEQ, redirection)
+ * ====================================================================
+ *
+ * Chargé uniquement si l'URL contient `?testSession=…`. Importe
+ * l'objet `state` de l'application pour observer les crochets listés
+ * dans `tasks.js`, sans modifier le code métier.
+ *
+ * Boucle principale :
+ *   1. Attendre que le graphe soit chargé (state.nodes non vide)
+ *   2. Pour chaque tâche (dans un ordre tiré au sort) :
+ *        - Afficher scénario + chronomètre dans un bandeau fixe
+ *        - Vérifier le prédicat `task.check(state)` toutes les 500 ms
+ *        - Au succès / timeout / abandon : afficher un flash, poser SEQ
+ *   3. Rediriger vers fin.html pour télécharger le JSON et ouvrir le SUS
+ *
+ * Le runner survit à un rafraîchissement : la session est persistée
+ * dans localStorage à chaque étape.
+ */
+
+import { tasks as ALL_TASKS } from './tasks.js';
+import { Chrono } from './chrono.js';
+import { askSeq } from './seq.js';
+import { load, save } from './collecteur.js';
+
+const POLL_MS = 500;
+const WAIT_GRAPH_TIMEOUT_MS = 15_000;
+
+export async function startRunner() {
+    const session = load();
+    if (!session) {
+        console.warn('[tests-utilisateurs] aucune session trouvée en localStorage. Repasser par tests-utilisateurs/ pour en créer une.');
+        return;
+    }
+
+    // Import tardif : on ne touche au code métier que si on est en mode test
+    const stateModule = await import('../../communaute/js/state.js');
+    const { state } = stateModule;
+
+    try {
+        await waitFor(() => Array.isArray(state.nodes) && state.nodes.length > 0, WAIT_GRAPH_TIMEOUT_MS);
+    } catch {
+        console.error('[tests-utilisateurs] graphe non chargé après 15 s, abandon du test.');
+        return;
+    }
+
+    if (!Array.isArray(session.tasksOrder) || session.tasksOrder.length === 0) {
+        session.tasksOrder = shuffle(ALL_TASKS.map((t) => t.id));
+        save(session);
+    }
+
+    const banner = createBanner();
+    document.body.appendChild(banner);
+
+    for (let i = 0; i < session.tasksOrder.length; i++) {
+        const id = session.tasksOrder[i];
+
+        // Reprise après rafraîchissement : on saute ce qui est déjà fait
+        if (session.tasks.find((t) => t.id === id)) continue;
+
+        const task = ALL_TASKS.find((t) => t.id === id);
+        if (!task) continue;
+
+        updateBanner(banner, task, i + 1, session.tasksOrder.length);
+        resetAppState(state);
+
+        const result = await runTask(task, state, banner);
+        session.tasks.push({ id: task.id, ...result });
+        save(session);
+
+        if (i < session.tasksOrder.length - 1) {
+            await shortBreak('Tâche suivante.');
+        }
+    }
+
+    session.finishedAt = new Date().toISOString();
+    save(session);
+
+    banner.remove();
+    location.href = '../tests-utilisateurs/fin.html';
+}
+
+// ============================================================
+// Déroulement d'une tâche
+// ============================================================
+
+async function runTask(task, state, banner) {
+    const chrono = new Chrono();
+    chrono.start();
+
+    const elapsedEl = banner.querySelector('.tu-elapsed');
+    const abandonBtn = banner.querySelector('.tu-abandon');
+
+    const updateElapsed = () => { elapsedEl.textContent = formatTime(chrono.elapsedMs()); };
+    const ticker = setInterval(updateElapsed, 200);
+    updateElapsed();
+
+    const outcome = await new Promise((resolve) => {
+        const checker = setInterval(() => {
+            try {
+                if (task.check(state)) {
+                    cleanup('success');
+                    return;
+                }
+            } catch (err) {
+                console.error('[tests-utilisateurs] erreur dans task.check', err);
+            }
+            if (chrono.elapsedMs() >= task.timeoutMs) {
+                cleanup('timeout');
+            }
+        }, POLL_MS);
+
+        const onAbandon = () => cleanup('abandon');
+        abandonBtn.addEventListener('click', onAbandon);
+
+        function cleanup(result) {
+            clearInterval(checker);
+            abandonBtn.removeEventListener('click', onAbandon);
+            resolve(result);
+        }
+    });
+
+    clearInterval(ticker);
+    const { durationMs, clicks } = chrono.stop();
+
+    await flashResult(outcome);
+    const seq = await askSeq();
+
+    return { result: outcome, durationMs, clicks, seq };
+}
+
+// ============================================================
+// Bandeau fixe en haut
+// ============================================================
+
+function createBanner() {
+    const el = document.createElement('div');
+    el.className = 'tu-banner';
+    el.setAttribute('role', 'region');
+    el.setAttribute('aria-label', 'Test d’utilisabilité en cours');
+    el.innerHTML = `
+        <div class="tu-banner-top">
+            <span class="tu-position"></span>
+            <span class="tu-elapsed" aria-live="off">0:00</span>
+            <button type="button" class="tu-abandon">Passer</button>
+        </div>
+        <div class="tu-scenario"></div>
+    `;
+    return el;
+}
+
+function updateBanner(banner, task, pos, total) {
+    banner.querySelector('.tu-position').textContent = `Tâche ${pos} / ${total}`;
+    banner.querySelector('.tu-scenario').textContent = task.scenario;
+    banner.querySelector('.tu-elapsed').textContent = '0:00';
+}
+
+// ============================================================
+// Réinitialiser l'état entre deux tâches, sans recharger la page
+// ============================================================
+
+function resetAppState(state) {
+    state.startNode = null;
+    state.endNode = null;
+    state.targetNode = null;
+    state.activeRouteNodes = [];
+    state.activeRoutePaths = [];
+    state.routePrefPmr = false;
+    state.routePrefEnvironment = 'indoor';
+    // On ne touche pas à currentFloor ni au graphe : la personne peut
+    // retrouver la carte dans un état visuel raisonnable.
+}
+
+// ============================================================
+// Flash, pause, utilitaires
+// ============================================================
+
+async function flashResult(outcome) {
+    const flash = document.createElement('div');
+    flash.className = `tu-flash tu-flash-${outcome}`;
+    flash.textContent = ({
+        success: 'Tâche validée.',
+        timeout: 'Temps écoulé.',
+        abandon: 'Tâche passée.',
+    })[outcome] || '';
+    document.body.appendChild(flash);
+    await sleep(1200);
+    flash.remove();
+}
+
+async function shortBreak(label) {
+    const el = document.createElement('div');
+    el.className = 'tu-break';
+    el.textContent = label;
+    document.body.appendChild(el);
+    await sleep(900);
+    el.remove();
+}
+
+function waitFor(predicate, timeoutMs) {
+    return new Promise((resolve, reject) => {
+        const start = performance.now();
+        const timer = setInterval(() => {
+            if (predicate()) {
+                clearInterval(timer);
+                resolve();
+            } else if (performance.now() - start > timeoutMs) {
+                clearInterval(timer);
+                reject(new Error('timeout'));
+            }
+        }, 100);
+    });
+}
+
+function formatTime(ms) {
+    const total = Math.floor(ms / 1000);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function sleep(ms) {
+    return new Promise((r) => setTimeout(r, ms));
+}
+
+function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
