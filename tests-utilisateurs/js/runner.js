@@ -126,7 +126,7 @@ async function runTask(task, state, banner) {
     clearInterval(ticker);
     const { durationMs, clicks } = chrono.stop();
 
-    await flashResult(outcome);
+    await showResultPopup(outcome);
     const seq = await askSeq();
 
     return { result: outcome, durationMs, clicks, seq };
@@ -175,20 +175,57 @@ function resetAppState(state) {
 }
 
 // ============================================================
-// Flash, pause, utilitaires
+// Popup de résultat, pause, utilitaires
 // ============================================================
 
-async function flashResult(outcome) {
-    const flash = document.createElement('div');
-    flash.className = `tu-flash tu-flash-${outcome}`;
-    flash.textContent = ({
-        success: 'Tâche validée.',
-        timeout: 'Temps écoulé.',
-        abandon: 'Tâche passée.',
-    })[outcome] || '';
-    document.body.appendChild(flash);
-    await sleep(1200);
-    flash.remove();
+// Popup bloquante : attend un clic sur « Continuer » avant de rendre la
+// main. Garantit que la personne voit le résultat (contrairement au
+// flash qui pouvait passer trop vite).
+function showResultPopup(outcome) {
+    return new Promise((resolve) => {
+        const titles = {
+            success: 'Tâche validée',
+            timeout: 'Temps écoulé',
+            abandon: 'Tâche passée',
+        };
+        const subtitles = {
+            success: 'Bravo, vous avez réussi.',
+            timeout: "Pas de souci, on passe à la suivante.",
+            abandon: "Pas de souci, on passe à la suivante.",
+        };
+
+        const modal = document.createElement('div');
+        modal.className = 'tu-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'tu-result-title');
+
+        const content = document.createElement('div');
+        content.className = `tu-modal-content tu-result tu-result-${outcome}`;
+
+        const h2 = document.createElement('h2');
+        h2.id = 'tu-result-title';
+        h2.textContent = titles[outcome] || 'Terminé';
+        content.appendChild(h2);
+
+        const p = document.createElement('p');
+        p.textContent = subtitles[outcome] || '';
+        content.appendChild(p);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tu-btn tu-btn-primary tu-result-next';
+        btn.textContent = 'Continuer';
+        btn.addEventListener('click', () => {
+            modal.remove();
+            resolve();
+        });
+        content.appendChild(btn);
+
+        modal.appendChild(content);
+        document.body.appendChild(modal);
+        btn.focus();
+    });
 }
 
 async function shortBreak(label) {

@@ -19,6 +19,14 @@
  * final observable, pas sur la séquence d'actions.
  */
 
+// state.startNode / endNode / targetNode sont des marqueurs Leaflet (L.Marker)
+// dont les métadonnées métier vivent dans .userData (voir communaute/js/state.js
+// et main.js:selectLocation). On gère le fallback .name au cas où le stockage
+// évoluerait vers un objet nœud brut.
+function nodeName(n) {
+    return n?.userData?.name ?? n?.name ?? null;
+}
+
 export const tasks = [
     {
         id: 'T1',
@@ -26,8 +34,8 @@ export const tasks = [
         scenario: "Vous venez d'arriver et vous êtes dans le local P1-1. Votre prochain cours a lieu au local P2-3. Trouvez le chemin pour vous y rendre.",
         timeoutMs: 90_000,
         check: (s) =>
-            s.startNode?.name === 'P1-1' &&
-            s.endNode?.name === 'P2-3' &&
+            nodeName(s.startNode) === 'P1-1' &&
+            nodeName(s.endNode) === 'P2-3' &&
             (s.activeRouteNodes?.length ?? 0) > 0,
     },
     {
@@ -37,8 +45,8 @@ export const tasks = [
         timeoutMs: 90_000,
         check: (s) =>
             s.routePrefPmr === true &&
-            s.startNode?.name === 'V1-1010' &&
-            s.endNode?.name === 'P2-3' &&
+            nodeName(s.startNode) === 'V1-1010' &&
+            nodeName(s.endNode) === 'P2-3' &&
             (s.activeRouteNodes?.length ?? 0) > 0,
     },
     {
@@ -47,7 +55,7 @@ export const tasks = [
         scenario: "Vous voulez simplement voir sur le plan où se trouve le local V2-1450.",
         timeoutMs: 60_000,
         check: (s) =>
-            s.targetNode?.name === 'V2-1450' &&
+            nodeName(s.targetNode) === 'V2-1450' &&
             (s.activeRouteNodes?.length ?? 0) === 0,
     },
 ];
