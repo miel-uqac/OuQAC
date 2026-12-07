@@ -22,6 +22,7 @@ temps médian (tâches réussies seulement), SEQ médian.
 | T1 | | | | | | | | |
 | T2 | | | | | | | | |
 | T3 | | | | | | | | |
+| T4 | | | | | | | | |
 
 Avec 5 participants, on rapporte en « 4 sur 5 », pas en pourcentage.
 

@@ -20,7 +20,7 @@ première tâche. Il est également lu à voix haute lors d'un test en présence
 > bloquez, c'est le site qui a un problème, pas vous. Il n'y a pas de
 > mauvaise réponse.
 >
-> **Ce qui se passe.** Trois tâches courtes, environ trois minutes au
+> **Ce qui se passe.** Quatre tâches courtes, environ quatre minutes au
 > total. Après chaque tâche, une petite question (facile ou difficile).
 > À la fin, un court questionnaire de 10 questions.
 >

@@ -6,8 +6,8 @@ Préparation, protocole et résultats des tests utilisateurs d'OùQAC pour le co
 ## Démarche
 
 On veut vérifier si des étudiants UQAC qui n'ont jamais vu le site parviennent
-à accomplir trois tâches réalistes sur le panel communauté, sans aide, en
-moins de trois minutes au total, et s'ils trouvent l'expérience satisfaisante.
+à accomplir quatre tâches réalistes sur le panel communauté, sans aide, en
+moins de quatre minutes au total, et s'ils trouvent l'expérience satisfaisante.
 
 La méthode retenue est un **test à distance non modéré** : le participant
 ouvre une URL sur son téléphone ou un ordinateur, l'application lui donne
@@ -24,7 +24,7 @@ questionnaire post-test court et une question ouverte.
 | Fichier | Contenu |
 |---|---|
 | [01-objectifs.md](01-objectifs.md) | Hypothèses testables et questions de conception |
-| [02-taches.md](02-taches.md) | Les trois scénarios et leurs critères de réussite |
+| [02-taches.md](02-taches.md) | Les quatre scénarios et leurs critères de réussite |
 | [03-mesures.md](03-mesures.md) | Efficacité, efficience, SEQ, SUS |
 | [04-consentement.md](04-consentement.md) | Formulaire de consentement (à créer) |
 | [05-script-accueil.md](05-script-accueil.md) | Ce qu'on dit avant / après le test (à créer) |

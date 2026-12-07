@@ -111,7 +111,7 @@ Un objet JSON de la forme :
       "clicks": 11,
       "seq": 6
     },
-    { "…": "idem pour T2, T3" }
+    { "…": "idem pour T2, T3, T4" }
   ],
   "comments": null
 }

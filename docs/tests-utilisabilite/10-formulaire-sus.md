@@ -46,7 +46,7 @@ comme colonnes dans Formspree) :
 - Identité : `sessionId`, `startedAt`, `finishedAt`, `userAgent`,
   `viewport`, `consentMode`, `tasksOrder`.
 - Pour chaque tâche : `task_T1_result`, `task_T1_time_s`,
-  `task_T1_clicks`, `task_T1_seq` (idem T2, T3).
+  `task_T1_clicks`, `task_T1_seq` (idem T2 à T4).
 - Score SUS : `susScore` (0 à 100), `susInterpretation` (Très bon /
   Acceptable / Moyen / Mauvais).
 - 10 réponses SUS : `sus1` à `sus10` (chacune un entier 1 à 5).

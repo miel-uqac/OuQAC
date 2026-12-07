@@ -9,7 +9,7 @@ biais d'hétérogénéité).
 > « Bonjour, merci d'être venu·e. Je vais te montrer un site web qu'on
 > a développé en équipe pour se repérer à l'UQAC. Il s'appelle OùQAC.
 >
-> Je t'expliquer rapidement : tu vas avoir trois tâches à faire sur ton
+> Je t'expliquer rapidement : tu vas avoir quatre tâches à faire sur ton
 > téléphone (ou l'ordinateur). Chaque tâche prend environ une minute.
 > Après chaque tâche, une petite question. À la fin, un court
 > questionnaire. En tout, cinq minutes environ.

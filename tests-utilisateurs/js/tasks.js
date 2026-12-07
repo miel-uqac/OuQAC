@@ -6,7 +6,7 @@
  * ====================================================================
  *
  * Chaque tâche expose :
- * - id         : identifiant court (T1, T2, T3)
+ * - id         : identifiant court (T1 à T4)
  * - title      : libellé court pour le bandeau de progression
  * - scenario   : consigne affichée au participant, sans mode d'emploi
  * - timeoutMs  : limite de temps avant abandon automatique
@@ -57,5 +57,13 @@ export const tasks = [
         check: (s) =>
             nodeName(s.targetNode) === 'V2-1450' &&
             (s.activeRouteNodes?.length ?? 0) === 0,
+    },
+    {
+        id: 'T4',
+        title: "Changer d'étage",
+        scenario: "Le plan affiche le rez-de-chaussée. Vous voulez consulter le plan du 4e étage.",
+        timeoutMs: 45_000,
+        // setFloor() stocke l'étage en chaîne ("0" à "4") dans state.currentFloor
+        check: (s) => String(s.currentFloor) === '4',
     },
 ];

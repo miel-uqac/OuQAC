@@ -1,8 +1,8 @@
 # 02 Tâches et scénarios
 
-Trois tâches, formulées en scénarios (contexte + objectif), sans jamais
+Quatre tâches, formulées en scénarios (contexte + objectif), sans jamais
 indiquer où cliquer. L'ordre est randomisé entre participants pour éviter
-l'effet d'apprentissage sur la première tâche. Durée visée : environ 3
+l'effet d'apprentissage sur la première tâche. Durée visée : environ 4
 minutes au total.
 
 Les critères de réussite sont évalués en observant l'objet `state` du module
@@ -90,6 +90,35 @@ fonctionnalité **itinéraire**, qui est un confusion possible.
 
 Timeout : **60 secondes**. Pondération : 40 s visée.
 
+## T4. Changer d'étage (facile)
+
+### Scénario affiché au participant
+
+> Le plan affiche le rez-de-chaussée. Vous voulez consulter le plan du
+> **4e étage**.
+
+### Critère de réussite (automatique)
+
+```
+String(state.currentFloor) === "4"
+```
+
+L'étage affiché est réinitialisé à « 0 » avant la tâche, donc le critère
+n'est jamais rempli au départ. Le sélecteur d'étage (bouton « Changer de
+niveau ») dit « Niveau » alors que la consigne dit « étage » : la tâche
+mesure aussi si ce décalage de vocabulaire gêne. Il propose aussi les
+niveaux 5 à 7, qui n'ont pas de plan : à observer.
+
+### Résultats possibles
+
+| Résultat | Condition |
+|---|---|
+| Succès | Étage 4 affiché dans les 45 secondes |
+| Échec | Un autre étage est affiché |
+| Abandon | Rien après 45 secondes |
+
+Timeout : **45 secondes**. Pondération : 15 s visée.
+
 ## Entre chaque tâche
 
 - Message neutre : « Merci. Tâche suivante. »
@@ -108,5 +137,5 @@ besoin.
 
 - [ ] Les noms `P2-1`, `P3-3`, `P2-2`, `P4-4`, `V2-1450` existent dans
       `graph/graph.json` (vérifié le 2026-12-07, trajets existants y compris en PMR).
-- [ ] Les trois tâches sont réalisables à la souris et au tactile.
+- [ ] Les quatre tâches sont réalisables à la souris et au tactile.
 - [ ] Un test pilote a été réalisé avec un coéquipier (cf. [05-script-accueil.md](05-script-accueil.md)).
