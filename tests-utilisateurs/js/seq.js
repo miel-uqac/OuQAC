@@ -10,6 +10,8 @@
  * question, de « Très difficile » à « Très facile ».
  */
 
+import { closeModal } from './modal.js';
+
 export function askSeq() {
     return new Promise((resolve) => {
         const modal = document.createElement('div');
@@ -20,23 +22,25 @@ export function askSeq() {
         modal.innerHTML = `
             <div class="tu-modal-content">
                 <h2 id="tu-seq-title">Dans l'ensemble, cette tâche était&hellip;</h2>
-                <div class="tu-seq-row">
-                    <span class="tu-seq-label tu-seq-label-left">Très difficile</span>
-                    <div class="tu-seq-scale">
-                        ${[1, 2, 3, 4, 5, 6, 7]
-                            .map((n) => `<button type="button" class="tu-seq-btn" data-seq="${n}" aria-label="Note ${n} sur 7">${n}</button>`)
-                            .join('')}
-                    </div>
-                    <span class="tu-seq-label tu-seq-label-right">Très facile</span>
+                <div class="tu-seq-scale">
+                    ${[1, 2, 3, 4, 5, 6, 7]
+                        .map((n) => `<button type="button" class="tu-seq-btn" data-seq="${n}" aria-label="Note ${n} sur 7">${n}</button>`)
+                        .join('')}
+                </div>
+                <div class="tu-seq-ends" aria-hidden="true">
+                    <span class="tu-seq-end tu-seq-end-left"><strong>1</strong> = Très difficile</span>
+                    <span class="tu-seq-end tu-seq-end-right"><strong>7</strong> = Très facile</span>
                 </div>
             </div>
         `;
 
-        modal.addEventListener('click', (e) => {
+        let answered = false;
+        modal.addEventListener('click', async (e) => {
             const btn = e.target.closest('.tu-seq-btn');
-            if (!btn) return;
+            if (!btn || answered) return;
+            answered = true;
             const value = Number(btn.dataset.seq);
-            modal.remove();
+            await closeModal(modal);
             resolve(value);
         });
 

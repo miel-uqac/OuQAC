@@ -12,8 +12,8 @@
  * Boucle principale :
  *   1. Attendre que le graphe soit chargé (state.nodes non vide)
  *   2. Pour chaque tâche (dans un ordre tiré au sort) :
- *        - Reset UI complet (état de première connexion : carte vide,
- *          étage 0, vue recentrée, aucun itinéraire)
+ *        - Page fraîche (rechargée après la tâche précédente) : état de
+ *          première connexion, aucun panneau ouvert
  *        - Afficher la modale « Nouvelle tâche » avec la consigne
  *        - Chrono invisible qui tourne en arrière-plan
  *        - Vérifier le prédicat `task.check(state)` toutes les 500 ms
@@ -32,12 +32,10 @@ import { tasks as ALL_TASKS } from './tasks.js';
 import { Chrono } from './chrono.js';
 import { askSeq } from './seq.js';
 import { load, save } from './collecteur.js';
+import { closeModal, fadeOutPage } from './modal.js';
 
 const POLL_MS = 500;
 const WAIT_GRAPH_TIMEOUT_MS = 15_000;
-const INITIAL_COORDS = [48.4204, -71.0526];
-const INITIAL_ZOOM = 17;
-const INITIAL_FLOOR = '0';
 
 // État partagé entre runner et bouton de rappel (mis à jour à chaque
 // nouvelle tâche). Le bouton « T » ouvre une modale qui lit ces
@@ -60,7 +58,6 @@ export async function startRunner() {
     // Import tardif : on ne touche au code métier que si on est en mode test
     const stateModule = await import('../../communaute/js/state.js');
     const { state } = stateModule;
-    const mapModule = await import('../../communaute/js/map.js');
 
     try {
         await waitFor(() => Array.isArray(state.nodes) && state.nodes.length > 0, WAIT_GRAPH_TIMEOUT_MS);
@@ -87,23 +84,34 @@ export async function startRunner() {
         const task = ALL_TASKS.find((t) => t.id === id);
         if (!task) continue;
 
-        // Avant CHAQUE tâche : revenir à l'état de première connexion
-        // (carte vide, étage par défaut, vue recentrée) puis afficher
-        // la consigne dans une modale bloquante. Sans ça, la personne
-        // pouvait croire enchaîner dans la même tâche que la précédente.
-        resetAppUi(state, mapModule);
+        // Chaque tâche démarre sur une page fraîchement chargée (voir plus
+        // bas : rechargement après la tâche précédente), donc dans l'état
+        // de première connexion. La consigne s'affiche dans une modale
+        // bloquante pour qu'on ne confonde pas avec la tâche d'avant.
         updateTaskButton(taskButton, i + 1, session.tasksOrder.length);
         await showNextTaskModal(task, i + 1, session.tasksOrder.length);
 
         const result = await runTask(task, state, i + 1, session.tasksOrder.length);
         session.tasks.push({ id: task.id, ...result });
         save(session);
+
+        // Tâche suivante : on recharge la page pour retrouver la carte
+        // comme à la première connexion (aucun panneau ouvert, aucun
+        // itinéraire, étage 0). La session est en localStorage, le runner
+        // reprend à la première tâche non faite.
+        const remaining = session.tasksOrder.some((tid) => !session.tasks.find((t) => t.id === tid));
+        if (remaining) {
+            await fadeOutPage();
+            location.reload();
+            return;
+        }
     }
 
     session.finishedAt = new Date().toISOString();
     save(session);
 
     taskButton.remove();
+    await fadeOutPage();
     location.href = '../tests-utilisateurs/fin.html';
 }
 
@@ -230,7 +238,7 @@ function openRecallModal() {
     passBtn.className = 'tu-btn';
     passBtn.textContent = 'Passer la tâche';
     passBtn.addEventListener('click', () => {
-        modal.remove();
+        closeModal(modal);
         current.onAbandon?.();
     });
     actions.appendChild(passBtn);
@@ -239,60 +247,13 @@ function openRecallModal() {
     closeBtn.type = 'button';
     closeBtn.className = 'tu-btn tu-btn-primary';
     closeBtn.textContent = 'Reprendre';
-    closeBtn.addEventListener('click', () => modal.remove());
+    closeBtn.addEventListener('click', () => closeModal(modal));
     actions.appendChild(closeBtn);
 
     content.appendChild(actions);
     modal.appendChild(content);
     document.body.appendChild(modal);
     closeBtn.focus();
-}
-
-// ============================================================
-// Reset de l'UI : carte à l'état de première connexion
-// ============================================================
-
-function resetAppState(state) {
-    state.startNode = null;
-    state.endNode = null;
-    state.targetNode = null;
-    state.activeRouteNodes = [];
-    state.activeRoutePaths = [];
-    state.routePrefPmr = false;
-    state.routePrefEnvironment = 'indoor';
-}
-
-// Remet la carte, l'étage et la recherche dans l'état où la personne
-// les trouve à la première connexion : plus d'itinéraire, plus de
-// marker ciblé, étage 0, vue recentrée sur l'UQAC, champ de recherche
-// vide, overlay de recherche fermé.
-function resetAppUi(state, mapModule) {
-    resetAppState(state);
-    try {
-        if (typeof mapModule.setFloor === 'function') {
-            mapModule.setFloor(INITIAL_FLOOR);
-        }
-        if (mapModule.map && typeof mapModule.map.setView === 'function') {
-            mapModule.map.setView(INITIAL_COORDS, INITIAL_ZOOM, { animate: false });
-        }
-        if (typeof mapModule.filterMapElements === 'function') {
-            mapModule.filterMapElements(state.currentFloor);
-        }
-    } catch (err) {
-        console.error('[tests-utilisateurs] reset de la carte a échoué', err);
-    }
-    const mainSearchInput = document.querySelector('#main-search-trigger input');
-    if (mainSearchInput) mainSearchInput.value = '';
-    const activeSearchInput = document.getElementById('active-search-input');
-    if (activeSearchInput) activeSearchInput.value = '';
-    const overlay = document.getElementById('search-overlay');
-    if (overlay && !overlay.classList.contains('hidden')) {
-        overlay.classList.add('hidden');
-    }
-    const results = document.getElementById('search-results');
-    if (results) results.classList.add('hidden');
-    const trigger = document.getElementById('main-search-trigger');
-    if (trigger) trigger.classList.remove('hidden');
 }
 
 // ============================================================
@@ -336,8 +297,9 @@ function showResultPopup(outcome) {
         btn.type = 'button';
         btn.className = 'tu-btn tu-btn-primary tu-result-next';
         btn.textContent = 'Continuer';
-        btn.addEventListener('click', () => {
-            modal.remove();
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            await closeModal(modal);
             resolve();
         });
         content.appendChild(btn);
@@ -382,8 +344,9 @@ function showNextTaskModal(nextTask, pos, total) {
         btn.type = 'button';
         btn.className = 'tu-btn tu-btn-primary tu-result-next';
         btn.textContent = 'Commencer';
-        btn.addEventListener('click', () => {
-            modal.remove();
+        btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            await closeModal(modal);
             resolve();
         });
         content.appendChild(btn);
