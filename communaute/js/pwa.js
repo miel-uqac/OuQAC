@@ -1,32 +1,50 @@
 /**
  * ====================================================================
- * APPLICATION : OùQAC - Panel Communauté
+ * APPLICATION : OuQAC - Panel Communauté
  * FICHIER : pwa.js
- * RÔLE : Enregistrement du service worker
+ * RÔLE : Enregistre le service worker et relaie son état à l'app
  * ====================================================================
- * * DESCRIPTION :
- * Demande au navigateur d'installer sw.js. Le script est séparé de
- * main.js et n'en importe rien : une erreur dans l'application ne doit pas
- * empêcher le fonctionnement hors ligne, et inversement.
- * * FONCTIONS PRINCIPALES :
- * - Enregistrement après l'événement "load", pour ne pas concurrencer le
- * chargement de la carte et des plans lors de la première visite.
- * * FLUX DE DONNÉES / TRAVAIL :
- * Chargé par index.html. Si le navigateur ne connaît pas les service
- * workers (ou si la page n'est pas en HTTPS ni sur localhost), rien ne se
- * passe : l'application fonctionne en ligne comme avant.
- * ====================================================================
- */
+ * Émet trois événements custom sur window :
+ *  - ouqac:cache-progress { loaded, total }  (optionnel, émis par sw.js via postMessage)
+ *  - ouqac:cache-ready                       (précache réussi)
+ *  - ouqac:cache-error                       (échec de précache)
+ * main.js écoute ces événements pour piloter la bannière "Disponible hors ligne".
+ **/
 
-if ('serviceWorker' in navigator) {
+(function registerSW() {
+    if (!('serviceWorker' in navigator)) return;
+
+    const dispatch = (type, detail) => {
+        window.dispatchEvent(new CustomEvent(type, { detail }));
+    };
+
     window.addEventListener('load', () => {
-        // Chemin relatif à la page : communaute/sw.js, portée communaute/
         navigator.serviceWorker.register('sw.js')
-            .then((registration) => {
-                console.log('[PWA] Service worker enregistré, portée :', registration.scope);
+            .then(reg => {
+                console.log('[PWA] SW enregistré, scope :', reg.scope);
+
+                // On garde une référence pour que main.js puisse demander un (re)précache
+                window.__ouqacSW = reg;
+
+                reg.addEventListener('updatefound', () => {
+                    const next = reg.installing;
+                    if (!next) return;
+                    next.addEventListener('statechange', () => {
+                        if (next.state === 'activated') dispatch('ouqac:sw-activated');
+                    });
+                });
+
+                navigator.serviceWorker.addEventListener('message', (event) => {
+                    const data = event.data || {};
+                    if (data.type === 'cache-progress') dispatch('ouqac:cache-progress', data);
+                    else if (data.type === 'cache-ready') dispatch('ouqac:cache-ready', data);
+                    else if (data.type === 'cache-error') dispatch('ouqac:cache-error', data);
+                });
             })
-            .catch((error) => {
-                console.error("[PWA] Échec de l'enregistrement du service worker :", error);
+            .catch(err => {
+                console.warn("[PWA] Service worker indisponible dans ce contexte :", err && err.message);
+                // Pas d'erreur de cache : juste pas de hors-ligne possible ici
+                dispatch('ouqac:sw-unavailable', { message: err && err.message });
             });
     });
-}
+})();

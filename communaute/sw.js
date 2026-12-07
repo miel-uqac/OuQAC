@@ -1,41 +1,24 @@
 /**
  * ====================================================================
- * APPLICATION : OùQAC - Panel Communauté
+ * APPLICATION : OuQAC - Panel Communauté
  * FICHIER : sw.js
  * RÔLE : Service worker (fonctionnement hors ligne)
  * ====================================================================
- * * DESCRIPTION :
- * Un service worker est un script que le navigateur exécute à part de la
- * page. Il se place entre la page et le réseau : chaque requête émise par
- * une page qu'il contrôle passe par son événement "fetch", et il peut
- * répondre avec une copie gardée dans le Cache Storage.
- * Placé dans communaute/, il ne contrôle que le panel communauté (sa
- * "portée"), mais il intercepte aussi les requêtes de ces pages vers
- * ../graph, ../plans et les CDN.
- * * FONCTIONS PRINCIPALES :
- * - install : télécharge et range en cache tous les fichiers de PRECACHE_URLS.
- * - activate : supprime les caches des versions précédentes.
- * - fetch : répond "cache d'abord" (plans SVG, CDN) ou "réseau d'abord"
- * (reste du site : HTML, JS, CSS, graph.json).
- * * FLUX DE DONNÉES / TRAVAIL :
- * Enregistré par js/pwa.js. Pour publier un plan modifié ou changer la liste
- * PRECACHE_URLS, incrémenter CACHE_VERSION : le navigateur détecte que sw.js
- * a changé, installe la nouvelle version et purge l'ancienne (docs/pwa.md).
- * ====================================================================
- */
+ * Installation : télécharge un à un les fichiers de PRECACHE_URLS et
+ *   envoie "cache-progress" aux pages au fur et à mesure, puis
+ *   "cache-ready" si tout est cache, ou "cache-error" sinon. L'interface
+ *   n'affiche "Disponible hors ligne" qu'après un succes complet.
+ * Activation  : supprime les anciens caches et prend le controle.
+ * Fetch       : "cache d'abord" pour les plans et les CDN versionnes,
+ *               "reseau d'abord" pour le reste avec repli sur le cache.
+ **/
 
-// Toutes les versions du cache commencent par ce préfixe : à l'activation,
-// on ne supprime que nos propres caches
 const CACHE_PREFIX = 'ouqac-';
+// Incrementer quand PRECACHE_URLS change
+const CACHE_VERSION = 'ouqac-v3';
 
-// À incrémenter (v2, v3...) quand un plan SVG change ou quand PRECACHE_URLS change
-const CACHE_VERSION = 'ouqac-v2';
-
-// Fichiers téléchargés à l'installation. Les chemins sont relatifs au dossier
-// de sw.js (communaute/), ce qui fonctionne aussi sous /OuQAC/ sur GitHub Pages.
-// tests/pwa.test.js vérifie que chaque fichier local existe.
 const PRECACHE_URLS = [
-    // Page, style et identité de l'application
+    // Page et identite
     './',
     'style.css',
     'manifest.webmanifest',
@@ -44,24 +27,31 @@ const PRECACHE_URLS = [
     'icons/icon-512.png',
     'icons/icon-maskable-512.png',
 
-    // JavaScript du panel (modules ES6 importés par main.js)
+    // JS du panel
     'js/main.js',
     'js/config.js',
     'js/map.js',
     'js/state.js',
     'js/pwa.js',
+    'js/persistence.js',
+    'js/sheet.js',
+    'js/stepGrouper.js',
     'js/controllers/dataController.js',
     'js/controllers/nodeController.js',
     'js/controllers/pathController.js',
     'js/controllers/routeController.js',
     'js/views/ui.js',
+
+    // Shared
     '../shared/js/config.js',
     '../shared/js/map.js',
+    '../shared/js/places.js',
+    '../shared/js/links.js',
 
-    // Données de navigation
+    // Donnees
     '../graph/graph.json',
 
-    // Plans des pavillons (déclarés dans shared/js/config.js)
+    // Plans
     '../plans/pp/pp_nv0.svg',
     '../plans/pp/pp_nv1.svg',
     '../plans/pp/pp_nv2.svg',
@@ -73,44 +63,58 @@ const PRECACHE_URLS = [
     '../plans/pss/pss_nv1.svg',
     '../plans/pss/pss_nv2.svg',
 
-    // Librairies externes (mêmes URL que dans index.html)
+    // CDN
     'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
     'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
     'https://cdn.jsdelivr.net/npm/leaflet-imageoverlay-rotated@0.1.4/Leaflet.ImageOverlay.Rotated.js',
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
-    // Polices chargées par all.min.css (icônes "solid" et "regular" utilisées par le panel)
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-solid-900.woff2',
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/webfonts/fa-regular-400.woff2'
 ];
 
-// Domaines des CDN : leurs URL contiennent un numéro de version, leur contenu
-// ne change donc jamais, d'où la stratégie "cache d'abord"
 const CDN_HOSTS = ['unpkg.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com'];
 
-// ==========================================
-// CYCLE DE VIE
-// ==========================================
-
-self.addEventListener('install', (event) => {
-    // waitUntil : l'installation ne se termine qu'une fois la promesse résolue.
-    // addAll est "tout ou rien" : si un seul fichier échoue, l'installation
-    // échoue et l'ancienne version (s'il y en a une) reste en place.
-    event.waitUntil(
-        caches.open(CACHE_VERSION)
-            .then((cache) => cache.addAll(PRECACHE_URLS.map(toPrecacheRequest)))
-            // Active la nouvelle version sans attendre la fermeture des onglets
-            .then(() => self.skipWaiting())
-    );
-});
-
-// mode "cors" : les CDN renvoient Access-Control-Allow-Origin, on obtient une
-// vraie réponse (statut 200) et non une réponse "opaque" (statut 0) que
-// addAll refuserait.
-// cache "no-cache" : on revalide auprès du serveur au lieu de reprendre une
-// copie périmée du cache HTTP du navigateur.
 function toPrecacheRequest(url) {
     return new Request(url, { mode: 'cors', cache: 'no-cache' });
 }
+
+async function broadcast(message) {
+    const clients = await self.clients.matchAll({ includeUncontrolled: true });
+    clients.forEach(client => client.postMessage(message));
+}
+
+async function precacheAll() {
+    const cache = await caches.open(CACHE_VERSION);
+    const total = PRECACHE_URLS.length;
+    let loaded = 0;
+    let failed = [];
+
+    for (const url of PRECACHE_URLS) {
+        try {
+            const req = toPrecacheRequest(url);
+            const resp = await fetch(req);
+            if (!resp || !resp.ok) throw new Error(`HTTP ${resp && resp.status}`);
+            await cache.put(req, resp);
+        } catch (err) {
+            failed.push({ url, message: err && err.message });
+        }
+        loaded++;
+        if (loaded % 3 === 0 || loaded === total) {
+            await broadcast({ type: 'cache-progress', loaded, total });
+        }
+    }
+
+    if (failed.length === 0) {
+        await broadcast({ type: 'cache-ready', total });
+    } else {
+        await broadcast({ type: 'cache-error', failed, total });
+        // On garde la version pour pouvoir servir ce qu'on a quand meme
+    }
+}
+
+self.addEventListener('install', (event) => {
+    event.waitUntil(precacheAll().then(() => self.skipWaiting()));
+});
 
 self.addEventListener('activate', (event) => {
     event.waitUntil(
@@ -120,19 +124,21 @@ self.addEventListener('activate', (event) => {
                     .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_VERSION)
                     .map((key) => caches.delete(key))
             ))
-            // Prend le contrôle de la page déjà ouverte, sans attendre un rechargement
             .then(() => self.clients.claim())
     );
 });
 
-// ==========================================
-// INTERCEPTION DES REQUÊTES
-// ==========================================
+self.addEventListener('message', (event) => {
+    const data = event.data || {};
+    if (data.type === 'retry-precache') {
+        event.waitUntil(precacheAll());
+    } else if (data.type === 'skip-waiting') {
+        self.skipWaiting();
+    }
+});
 
 self.addEventListener('fetch', (event) => {
     const request = event.request;
-
-    // Seules les lectures (GET) peuvent être servies depuis le cache
     if (request.method !== 'GET') return;
 
     const url = new URL(request.url);
@@ -143,35 +149,24 @@ self.addEventListener('fetch', (event) => {
     } else if (sameOrigin) {
         event.respondWith(networkFirst(request));
     }
-    // Sinon (tuiles OpenStreetMap, autres domaines) : pas de respondWith,
-    // le navigateur fait la requête normalement, sans cache hors ligne.
 });
 
-// Cache d'abord : réponse immédiate si le fichier est en cache, réseau sinon
 async function cacheFirst(request) {
-    // ignoreVary : la requête de la page (sans en-tête Origin) doit retrouver
-    // la copie précachée en mode cors, même si le CDN répond "Vary: Origin"
     const cached = await caches.match(request, { ignoreVary: true });
     if (cached) return cached;
-
     const response = await fetch(request);
     await putInCache(request, response);
     return response;
 }
 
-// Réseau d'abord : version la plus récente en ligne, copie du cache hors ligne
 async function networkFirst(request) {
     try {
         const response = await fetch(request);
         await putInCache(request, response);
         return response;
     } catch (error) {
-        // fetch échoue (exception) quand le réseau est coupé
         const cached = await caches.match(request, { ignoreVary: true });
         if (cached) return cached;
-
-        // Ouverture de la page par une autre URL (ex. communaute/index.html) :
-        // on sert la page précachée "./"
         if (request.mode === 'navigate') {
             const page = await caches.match('./');
             if (page) return page;
@@ -180,12 +175,8 @@ async function networkFirst(request) {
     }
 }
 
-// N'enregistre que les réponses valides (statut 200 à 299), pour ne jamais
-// remplacer un fichier par une page d'erreur 404
 async function putInCache(request, response) {
-    if (!response.ok) return;
+    if (!response || !response.ok) return;
     const cache = await caches.open(CACHE_VERSION);
-    // clone() : le corps d'une réponse ne se lit qu'une fois, une copie va
-    // au cache et l'originale à la page
     await cache.put(request, response.clone());
 }
