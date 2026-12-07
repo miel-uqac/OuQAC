@@ -1,403 +1,631 @@
 /**
  * ====================================================================
- * APPLICATION : OùQAC - Panel Communauté
+ * APPLICATION : OuQAC - Panel Communauté
  * FICHIER : main.js
- * RÔLE : Point d'entrée principal (Gestionnaire des interactions mobiles)
+ * RÔLE : Orchestration de l'expérience publique mobile (feat/PWA)
  * ====================================================================
- * * DESCRIPTION :
- * Contrairement à l'Admin, ce fichier agit comme le contrôleur principal 
- * d'une application "Mobile-First". Il orchestre les transitions entre 
- * les différents "écrans" (Overlays) qui se superposent à la carte, et gère 
- * l'expérience de navigation GPS étape par étape.
- * * FONCTIONS PRINCIPALES :
- * - Gestion des Overlays : Gère l'ouverture, la réduction (minimize) et la 
- * fermeture des panneaux "Recherche" et "Itinéraire". Il intègre une logique 
- * complexe pour gérer l'historique du navigateur (History API), permettant 
- * à l'utilisateur de fermer les panneaux avec le bouton physique "Retour" de 
- * son téléphone.
- * - Moteur de recherche local : Écoute les frappes dans la barre de recherche, 
- * filtre le `state.nodes` en direct (nom ou mots-clés, via `matchesSearch` de 
- * shared/js/places.js) et demande à `UI.renderSearchResults` d'afficher les résultats.
- * - Lieux courants : Une fois le graphe chargé, construit la liste à partir des 
- * nœuds marqués dans l'admin (`getCommonPlaces`) et la confie à `UI.renderCommonPlaces`.
- * - Liens de destination : Une fois le graphe chargé, lit ?depuis= et ?vers= dans 
- * l'adresse (shared/js/links.js) et pré-remplit l'itinéraire.
- * - Mode Navigation (GPS) : Lors du clic sur "C'est parti", appelle `RouteCtrl` 
- * pour calculer le chemin (A*) et générer les étapes textuelles. Il active 
- * ensuite une interface simplifiée (Carte de navigation en haut de l'écran) 
- * et permet de passer d'une étape à l'autre, en modifiant automatiquement 
- * l'étage actif et la vue de la caméra (flyTo).
- * - Gestion des filtres : Capture les clics sur les préférences d'itinéraire 
- * (PMR, Intérieur/Extérieur) et met à jour le state.
- * * FLUX DE DONNÉES / TRAVAIL :
- * 1. Initialisation : Déclenche silencieusement `loadGraphData()` (dataController.js) 
- * pour télécharger le graphe JSON.
- * 2. Interaction Menu/Recherche : L'utilisateur navigue dans les menus. `main.js` 
- * manipule les classes CSS (`hidden`, `transform`) pour animer les panneaux et 
- * interroge les données pour proposer des suggestions de salles.
- * 3. Interaction Carte/GPS : L'utilisateur définit un point A et un point B. `main.js` 
- * demande à `RouteCtrl` la liste des instructions. Il boucle ensuite sur ce 
- * tableau (currentSteps) à chaque clic sur "Suivant/Précédent", en synchronisant 
- * la carte Leaflet et l'étage affiché.
+ * MACHINE A ETATS :
+ *   home      : carte + barre de recherche (peek)
+ *   place     : fiche d'un lieu (mid)
+ *   origin    : choix du depart (mid/full)
+ *   preview   : apercu du trajet + option sans escalier (mid)
+ *   guide     : guidage etape par etape (peek quand reduit)
+ *   arrived   : ecran d'arrivee (mid)
+ *
+ * Persistance : destination, depart, preference et etape sont ecrits
+ *   dans localStorage via persistence.js a chaque transition, pour que
+ *   l'utilisateur puisse ranger son telephone et reprendre.
  **/
 
-import { map, setFloor, filterMapElements } from './map.js';
+import { map, setFloor, filterMapElements, flyToLatLng, buildingAt, floorsAvailable } from './map.js';
 import { loadGraphData } from './controllers/dataController.js';
 import * as RouteCtrl from './controllers/routeController.js';
 import * as UI from './views/ui.js';
 import { state } from './state.js';
+import { Sheet } from './sheet.js';
+import { groupSteps } from './stepGrouper.js';
 import { getCommonPlaces, matchesSearch, isSearchable } from '../../shared/js/places.js';
 import { parseDestinationParams, findNodeByName } from '../../shared/js/links.js';
+import { loadSession, saveSession, clearSession } from './persistence.js';
+
+const ENTRANCE_PATTERNS = [
+    /sortie/i,
+    /rue/i,
+    /ext/i,
+    /entr[ée]e/i,
+    /passerelle/i
+];
+
+function isEntrance(data) {
+    if (!data || !data.name) return false;
+    return ENTRANCE_PATTERNS.some(re => re.test(data.name));
+}
+
+function nodeById(id) {
+    if (!id) return null;
+    return state.nodes.find(n => n.userData.id === id) || null;
+}
+
+function dataOf(node) {
+    return node && node.userData ? node.userData : null;
+}
+
+function sheetHeightPx() {
+    const sheet = document.getElementById('sheet');
+    return sheet ? sheet.getBoundingClientRect().height : 0;
+}
+
+// Hauteur ATTENDUE de la fiche selon un palier donné, sans dépendre du
+// moment où CSS a fini de transitionner : utile pour cadrer un lieu
+// au-dessus d'une fiche qui s'apprête à monter.
+function sheetHeightFor(level) {
+    const vh = window.innerHeight || 800;
+    if (level === 'peek') return 112;
+    if (level === 'mid') return Math.round(vh * 0.48);
+    if (level === 'full') return Math.round(vh * 0.9);
+    return sheetHeightPx();
+}
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Chargement automatique des données du campus
-    // (on garde la promesse pour construire les lieux courants une fois le graphe chargé)
+    const sheet = new Sheet(document.getElementById('sheet'));
     const graphLoaded = loadGraphData();
 
-    // ==========================================
-    // GESTION DU MENU DES ÉTAGES
-    // ==========================================
-    const btnToggleFloors = document.getElementById('btn-toggle-floors');
-    const floorMenu = document.getElementById('floor-menu');
-    const floorBtns = document.querySelectorAll('.floor-btn');
-
-    btnToggleFloors.addEventListener('click', () => {
-        floorMenu.classList.remove('hidden');
-        btnToggleFloors.classList.add('hidden'); 
-        const activeBtn = floorMenu.querySelector('.floor-btn.active');
-        if (activeBtn) {
-            floorMenu.scrollTop = (activeBtn.offsetTop + activeBtn.clientHeight) - floorMenu.clientHeight;
-        } else {
-            floorMenu.scrollTop = floorMenu.scrollHeight;
-        }
+    // ----------------------------------------------------------------
+    // SELECTEUR D'ETAGES
+    // ----------------------------------------------------------------
+    const btnFloorPicker = document.getElementById('btn-floor-picker');
+    UI.renderFloorMenu(floorsAvailable(), state.currentFloor, (floor) => {
+        setFloor(floor);
+        UI.updateFloorChip(floor);
+        filterMapElements(floor);
+        updateBuildingPill();
     });
 
-    floorBtns.forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const selectedFloor = e.target.getAttribute('data-floor');
-            UI.updateFloorMenuUI(selectedFloor);
-            
-            floorMenu.classList.add('hidden');
-            btnToggleFloors.classList.remove('hidden');
+    btnFloorPicker.addEventListener('click', () => UI.toggleFloorMenu());
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.floor-selector')) UI.toggleFloorMenu(false);
+    });
 
-            setFloor(selectedFloor);
-            filterMapElements(selectedFloor);
+    function changeFloor(floor) {
+        if (String(state.currentFloor) === String(floor)) return;
+        setFloor(floor);
+        UI.updateFloorChip(floor);
+        filterMapElements(floor);
+    }
+
+    // ----------------------------------------------------------------
+    // ETAT DE L'ECRAN (machine a etats)
+    // ----------------------------------------------------------------
+    function goTo(screen) {
+        state.screen = screen;
+        UI.showScreen(screen);
+        if (screen === 'home') sheet.setLevel('peek');
+        else if (screen === 'place' || screen === 'preview' || screen === 'arrived') sheet.setLevel('mid');
+        else if (screen === 'origin') sheet.setLevel('mid');
+        else if (screen === 'guide') sheet.setLevel('mid');
+        persistCurrent();
+    }
+
+    function persistCurrent() {
+        saveSession({
+            destinationId: state.endNode ? state.endNode.userData.id : null,
+            originId: state.startNode ? state.startNode.userData.id : null,
+            noStairs: state.noStairs,
+            screen: state.screen,
+            stepIndex: state.stepIndex
+        });
+    }
+
+    function updateBuildingPill() {
+        const center = map.getCenter();
+        const building = buildingAt(center);
+        UI.updateBuildingPill(building);
+    }
+
+    // ----------------------------------------------------------------
+    // CLIC SUR UNE SALLE DE LA CARTE
+    // ----------------------------------------------------------------
+    function bindMarkerClicks() {
+        state.nodes.forEach(marker => {
+            if (!marker.options.interactive) return;
+            if (marker.__ouqacBound) return;
+            marker.on('click', () => {
+                openPlace(marker);
+            });
+            marker.__ouqacBound = true;
+        });
+    }
+
+    // ----------------------------------------------------------------
+    // ECRAN "HOME" : RECHERCHE
+    // ----------------------------------------------------------------
+    const searchInput = document.getElementById('search-input');
+    const searchClear = document.getElementById('search-clear');
+    const resultsBox = document.getElementById('results');
+
+    function renderHomeResults(query) {
+        const q = (query || '').trim();
+        searchClear.hidden = q === '';
+        if (q === '') {
+            // Affiche les lieux courants quand rien n'est tape
+            const common = getCommonPlaces(state.nodes.map(dataOf));
+            if (common.length === 0) {
+                UI.renderResults(resultsBox, [], { emptyHint: null, onPick: () => {} });
+                return;
+            }
+            UI.renderResults(resultsBox, common, {
+                onPick: (data) => {
+                    const node = nodeById(data.id);
+                    if (node) openPlace(node);
+                }
+            });
+            return;
+        }
+        const matches = state.nodes
+            .map(dataOf)
+            .filter(d => d && isSearchable(d) && matchesSearch(d, q))
+            .slice(0, 50);
+
+        UI.renderResults(resultsBox, matches, {
+            emptyHint: 'Essaie sans tiret, sans espace ou un mot-clé.',
+            onPick: (data) => {
+                const node = nodeById(data.id);
+                if (node) openPlace(node);
+            }
+        });
+    }
+
+    searchInput.addEventListener('focus', () => {
+        sheet.setLevel('full');
+    });
+
+    searchInput.addEventListener('blur', () => {
+        // Si rien d'autre n'est actif, on redescend
+        setTimeout(() => {
+            if (document.activeElement && document.activeElement.closest('.screen-home')) return;
+            if (state.screen === 'home' && !searchInput.value) sheet.setLevel('peek');
+        }, 50);
+    });
+
+    searchInput.addEventListener('input', () => renderHomeResults(searchInput.value));
+
+    searchClear.addEventListener('click', () => {
+        searchInput.value = '';
+        renderHomeResults('');
+        searchInput.focus();
+    });
+
+    // Tap sur la carte : reduit la fiche et masque le clavier
+    map.on('click', () => {
+        if (document.activeElement && typeof document.activeElement.blur === 'function') {
+            document.activeElement.blur();
+        }
+        if (state.screen === 'home') sheet.setLevel('peek');
+        else if (state.screen === 'place') sheet.setLevel('peek');
+        else if (state.screen === 'guide') sheet.setLevel('peek');
+    });
+
+    map.on('moveend', updateBuildingPill);
+
+    // ----------------------------------------------------------------
+    // ECRAN "PLACE" : FICHE D'UN LIEU
+    // ----------------------------------------------------------------
+    function openPlace(node) {
+        if (!node) return;
+        const data = node.userData;
+        state.targetNode = node;
+        state.endNode = node;
+        changeFloor(data.floor);
+        filterMapElements(data.floor);
+
+        UI.renderPlaceCard(data, {
+            onClose: closePlace,
+            onGo: () => openOrigin()
+        });
+        goTo('place');
+        // Centre la salle au-dessus de la hauteur CIBLE de la fiche (mid),
+        // pas de la hauteur actuelle au moment du clic.
+        flyToLatLng(node.getLatLng(), { zoom: 20, sheetHeight: sheetHeightFor('mid') });
+    }
+
+    function closePlace() {
+        state.targetNode = null;
+        state.endNode = null;
+        filterMapElements();
+        searchInput.value = '';
+        renderHomeResults('');
+        goTo('home');
+    }
+
+    // ----------------------------------------------------------------
+    // ECRAN "ORIGIN" : D'OU PARS-TU ?
+    // ----------------------------------------------------------------
+    const originInput = document.getElementById('origin-input');
+    const originClear = document.getElementById('origin-clear');
+    const originResultsBox = document.getElementById('origin-results');
+    const originResultsTitle = document.getElementById('origin-results-title');
+    const originEntrancesBox = document.getElementById('origin-entrances');
+
+    function openOrigin() {
+        const entrances = state.nodes
+            .map(dataOf)
+            .filter(d => d && isEntrance(d))
+            .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+
+        UI.renderResults(originEntrancesBox, entrances, {
+            onPick: (data) => {
+                const node = nodeById(data.id);
+                if (node) chooseOrigin(node);
+            }
+        });
+
+        originInput.value = '';
+        originClear.hidden = true;
+        originResultsTitle.hidden = true;
+        originResultsBox.innerHTML = '';
+        const entrancesSection = document.getElementById('origin-entrances');
+        const entrancesTitle = document.querySelector('.screen-origin .section-title');
+        if (entrancesSection) entrancesSection.hidden = false;
+        if (entrancesTitle) entrancesTitle.hidden = false;
+
+        document.getElementById('origin-back').onclick = () => {
+            if (state.targetNode) openPlace(state.targetNode);
+            else goTo('home');
+        };
+
+        goTo('origin');
+    }
+
+    originInput.addEventListener('focus', () => sheet.setLevel('full'));
+    originInput.addEventListener('input', () => {
+        const q = originInput.value.trim();
+        originClear.hidden = q === '';
+        const entrancesSection = document.getElementById('origin-entrances');
+        const entrancesTitle = document.querySelector('.screen-origin .section-title');
+        if (q === '') {
+            originResultsTitle.hidden = true;
+            originResultsBox.innerHTML = '';
+            entrancesSection.hidden = false;
+            if (entrancesTitle) entrancesTitle.hidden = false;
+            return;
+        }
+        entrancesSection.hidden = true;
+        if (entrancesTitle) entrancesTitle.hidden = true;
+        const matches = state.nodes
+            .map(dataOf)
+            .filter(d => d && (isSearchable(d) || isEntrance(d)) && matchesSearch(d, q))
+            .slice(0, 50);
+        originResultsTitle.hidden = false;
+        UI.renderResults(originResultsBox, matches, {
+            emptyHint: 'Essaie un numéro de salle proche.',
+            onPick: (data) => {
+                const node = nodeById(data.id);
+                if (node) chooseOrigin(node);
+            }
         });
     });
 
-    // ==========================================
-    // VARIABLES DES OVERLAYS ET ÉTATS
-    // ==========================================
-    const searchTrigger = document.getElementById('main-search-trigger');
-    const minimizedRouteTrigger = document.getElementById('minimized-route-trigger');
-    const searchOverlay = document.getElementById('search-overlay');
-    const routeOverlay = document.getElementById('route-overlay');
-    const btnCloseSearch = document.getElementById('btn-close-search');
-    const btnCloseRoute = document.getElementById('btn-close-route');
-    const btnCancelRouteMini = document.getElementById('btn-cancel-route-mini');
-    const searchInput = document.getElementById('active-search-input');
-    const mainSearchInput = searchTrigger.querySelector('input');
-    const miniRouteText = document.getElementById('mini-route-text');
-    const routeStartInput = document.getElementById('route-start-input');
-    const routeEndInput = document.getElementById('route-end-input');
-    const commonPlacesSection = document.getElementById('common-places');
-    const searchResultsSection = document.getElementById('search-results');
-    const dynamicResultsList = document.getElementById('dynamic-results-list');
-    const commonPlacesList = document.getElementById('common-places-list');
-
-    let currentSearchTarget = 'end'; 
-    state.startNode = null;
-    state.endNode = null;
-
-    // ==========================================
-    // GESTION DE L'HISTORIQUE (BOUTON RETOUR)
-    // ==========================================
-    const setOverlayHash = () => {
-        if (window.location.hash !== '#active') history.pushState(null, null, '#active');
-    };
-
-    const clearOverlayHash = (skipHistory) => {
-        if (!skipHistory && window.location.hash === '#active') history.back();
-    };
-
-    window.addEventListener('popstate', () => {
-        if (window.location.hash === '') {
-            if (!searchOverlay.classList.contains('hidden')) minimizeSearchOverlay(true);
-            else if (!routeOverlay.classList.contains('hidden')) minimizeRouteOverlay(true);
-        }
+    originClear.addEventListener('click', () => {
+        originInput.value = '';
+        originClear.hidden = true;
+        originResultsTitle.hidden = true;
+        originResultsBox.innerHTML = '';
+        originInput.focus();
     });
 
-    // ==========================================
-    // LOGIQUE DE RÉDUCTION & FERMETURE
-    // ==========================================
-    const minimizeSearchOverlay = (skipHistory = false) => {
-        clearOverlayHash(skipHistory);
-        searchOverlay.classList.add('hidden');
-        setTimeout(() => { searchOverlay.style.transform = ''; }, 200);
-        mainSearchInput.value = searchInput.value;
-        if (state.startNode || state.endNode) openRouteOverlay();
-    };
-
-    const minimizeRouteOverlay = (skipHistory = false) => {
-        clearOverlayHash(skipHistory);
-        routeOverlay.classList.add('hidden');
-        setTimeout(() => { routeOverlay.style.transform = ''; }, 200);
-        searchTrigger.classList.add('hidden');
-        minimizedRouteTrigger.classList.remove('hidden');
-        const startName = state.startNode ? state.startNode.userData.name : '...';
-        const endName = state.endNode ? state.endNode.userData.name : '...';
-        miniRouteText.value = `${startName} ➔ ${endName}`;
-    };
-
-    const closeSearchOverlay = (skipHistory = false) => {
-        clearOverlayHash(skipHistory);
-        searchOverlay.classList.add('hidden');
-        setTimeout(() => { searchOverlay.style.transform = ''; }, 200);
-        searchInput.value = ''; 
-        mainSearchInput.value = '';
-        commonPlacesSection.classList.remove('hidden');
-        searchResultsSection.classList.add('hidden');
-        if (state.startNode || state.endNode) openRouteOverlay();
-        else {
-            state.targetNode = null;
-            filterMapElements(state.currentFloor);
+    function chooseOrigin(node) {
+        if (!node) return;
+        if (!state.endNode) {
+            // cas limite : destination perdue, on repasse par la recherche
+            UI.showToast('Choisis d\'abord une destination.', 'warning');
+            goTo('home');
+            return;
         }
-    };
+        state.startNode = node;
+        openPreview();
+    }
 
-    const closeRouteOverlay = (skipHistory = false) => {
-        clearOverlayHash(skipHistory);
-        routeOverlay.classList.add('hidden');
-        setTimeout(() => { routeOverlay.style.transform = ''; }, 200);
-        
+    // ----------------------------------------------------------------
+    // ECRAN "PREVIEW" : APERCU DU TRAJET
+    // ----------------------------------------------------------------
+    function computeRoute() {
+        state.routePrefPmr = state.noStairs; // reutilise le filtre "pas d'escalier" du routeController
+        return RouteCtrl.calculateRoute(state.startNode, state.endNode);
+    }
+
+    function openPreview() {
+        const startData = dataOf(state.startNode);
+        const endData = dataOf(state.endNode);
+
+        if (startData && endData && startData.id === endData.id) {
+            UI.renderPreview({
+                origin: startData, destination: endData,
+                groupedSteps: null, warning: '<strong>Tu es déjà à destination.</strong>',
+                noStairs: state.noStairs
+            }, { onBack: () => openOrigin(), onStart: () => {}, onToggleNoStairs: toggleNoStairs });
+            goTo('preview');
+            return;
+        }
+
+        const route = computeRoute();
+        if (!route) {
+            UI.renderPreview({
+                origin: startData, destination: endData,
+                groupedSteps: null,
+                warning: state.noStairs
+                    ? 'Aucun chemin sans escalier entre ces deux points. Essaie un autre départ ou décoche « Sans escalier ».'
+                    : 'Aucun chemin trouvé. Essaie un autre départ ou une autre destination.',
+                noStairs: state.noStairs
+            }, { onBack: () => openOrigin(), onStart: () => {}, onToggleNoStairs: toggleNoStairs });
+            goTo('preview');
+            return;
+        }
+
+        state.activeRoute = route;
+        state.activeRouteNodes = route.nodes;
+        state.activeRoutePaths = route.paths;
+        state.groupedSteps = groupSteps(RouteCtrl.generateItinerarySteps(route));
+        state.stepIndex = 0;
+
+        // Affiche l'étage du départ pour l'aperçu (le guidage les changera ensuite)
+        if (startData && startData.floor !== undefined) {
+            changeFloor(startData.floor);
+        }
+        filterMapElements();
+        fitRouteBounds();
+
+        UI.renderPreview({
+            origin: startData, destination: endData,
+            groupedSteps: state.groupedSteps, warning: null,
+            noStairs: state.noStairs
+        }, {
+            onBack: () => openOrigin(),
+            onStart: () => startGuide(),
+            onToggleNoStairs: toggleNoStairs
+        });
+        goTo('preview');
+    }
+
+    function toggleNoStairs(value) {
+        state.noStairs = !!value;
+        persistCurrent();
+        openPreview();
+    }
+
+    function fitRouteBounds() {
+        if (!state.activeRoute) return;
+        const coords = state.activeRouteNodes.map(id => {
+            const n = nodeById(id);
+            return n ? n.getLatLng() : null;
+        }).filter(Boolean);
+        if (coords.length < 2) return;
+        const bounds = L.latLngBounds(coords);
+        const h = sheetHeightPx();
+        map.fitBounds(bounds, {
+            paddingTopLeft: [40, 60],
+            paddingBottomRight: [40, h + 20],
+            maxZoom: 20,
+            animate: true,
+            duration: 0.6
+        });
+    }
+
+    // ----------------------------------------------------------------
+    // ECRAN "GUIDE" : GUIDAGE
+    // ----------------------------------------------------------------
+    function startGuide() {
+        if (!state.groupedSteps || state.groupedSteps.length === 0) return;
+        state.stepIndex = 0;
+        goTo('guide');
+        renderCurrentStep();
+    }
+
+    function renderCurrentStep() {
+        const step = state.groupedSteps[state.stepIndex];
+        if (!step) return;
+        const floor = step.fromFloor || (dataOf(step.node) || {}).floor;
+        if (floor !== undefined && floor !== null) changeFloor(floor);
+        if (step.node) {
+            flyToLatLng(step.node.getLatLng(), { zoom: 20, sheetHeight: sheetHeightFor('mid') });
+        }
+
+        UI.renderGuide(step, state.stepIndex, state.groupedSteps.length, {
+            onPrev: prevStep,
+            onNext: nextStep,
+            onOverview: () => {
+                sheet.setLevel('peek');
+                fitRouteBounds();
+            },
+            onLost: lostHere,
+            onArrived: () => openArrived(),
+            onFloorAck: () => {
+                if (step.toFloor !== undefined && step.toFloor !== null) changeFloor(step.toFloor);
+                nextStep();
+            },
+            floorAckLabel: step.toFloor !== undefined && step.toFloor !== null ? `Je suis au niveau ${step.toFloor}` : null
+        });
+        persistCurrent();
+    }
+
+    function nextStep() {
+        if (state.stepIndex < state.groupedSteps.length - 1) {
+            state.stepIndex++;
+            renderCurrentStep();
+        }
+    }
+
+    function prevStep() {
+        if (state.stepIndex > 0) {
+            state.stepIndex--;
+            renderCurrentStep();
+        }
+    }
+
+    function lostHere() {
+        // Garde destination et preference, on remonte au choix du depart
+        state.startNode = null;
+        state.activeRoute = null;
+        state.activeRouteNodes = [];
+        state.activeRoutePaths = [];
+        filterMapElements();
+        openOrigin();
+    }
+
+    // ----------------------------------------------------------------
+    // ECRAN "ARRIVED" : ARRIVEE
+    // ----------------------------------------------------------------
+    function openArrived() {
+        UI.renderArrived(dataOf(state.endNode), {
+            onEnd: () => endTrip()
+        });
+        goTo('arrived');
+    }
+
+    function endTrip() {
         state.startNode = null;
         state.endNode = null;
         state.targetNode = null;
+        state.activeRoute = null;
         state.activeRouteNodes = [];
         state.activeRoutePaths = [];
-        
-        routeStartInput.value = '';
-        routeEndInput.value = '';
-        mainSearchInput.value = ''; 
+        state.groupedSteps = [];
+        state.stepIndex = 0;
+        filterMapElements();
+        clearSession();
         searchInput.value = '';
-        
-        minimizedRouteTrigger.classList.add('hidden');
-        searchTrigger.classList.remove('hidden');
-        filterMapElements(state.currentFloor);
-    };
+        renderHomeResults('');
+        goTo('home');
+    }
 
-    const openSearchOverlay = (target) => {
-        setOverlayHash();
-        if (currentSearchTarget !== target) {
-            searchInput.value = '';
-            commonPlacesSection.classList.remove('hidden');
-            searchResultsSection.classList.add('hidden');
-        }
-        currentSearchTarget = target;
-        routeOverlay.classList.add('hidden');
-        minimizedRouteTrigger.classList.add('hidden');
-        searchTrigger.classList.remove('hidden');
-        searchOverlay.classList.remove('hidden');
-        searchOverlay.style.transform = 'translateY(0)';
-        searchInput.focus();
-    };
-
-    const openRouteOverlay = () => {
-        setOverlayHash();
-        searchOverlay.classList.add('hidden');
-        minimizedRouteTrigger.classList.add('hidden');
-        searchTrigger.classList.remove('hidden');
-        routeOverlay.classList.remove('hidden');
-        routeOverlay.style.transform = 'translateY(0)';
-    };
-
-    searchTrigger.addEventListener('click', () => openSearchOverlay('end'));
-    routeStartInput.addEventListener('click', () => openSearchOverlay('start'));
-    routeEndInput.addEventListener('click', () => openSearchOverlay('end'));
-    
-    minimizedRouteTrigger.addEventListener('click', (e) => {
-        if (!e.target.closest('#btn-cancel-route-mini')) openRouteOverlay();
-    });
-    
-    btnCloseSearch.addEventListener('click', () => closeSearchOverlay());
-    btnCloseRoute.addEventListener('click', () => closeRouteOverlay());
-    btnCancelRouteMini.addEventListener('click', () => closeRouteOverlay());
-
-    // ==========================================
-    // SÉLECTION D'UN LIEU & MOTEUR DE RECHERCHE
-    // ==========================================
-    const selectLocation = (node) => {
-        UI.updateFloorMenuUI(node.userData.floor);
-        setFloor(node.userData.floor);
-        state.targetNode = node; 
-        filterMapElements(node.userData.floor);
-        map.flyTo(node.getLatLng(), 19, { duration: 1.5 });
-
-        if (currentSearchTarget === 'start') {
-            state.startNode = node;
-            routeStartInput.value = node.userData.name;
-            mainSearchInput.value = node.userData.name;
-            openRouteOverlay(); 
-        } else if (currentSearchTarget === 'end') {
-            state.endNode = node;
-            routeEndInput.value = node.userData.name;
-            openRouteOverlay(); 
-        }
-    };
-
-    searchInput.addEventListener('input', (e) => {
-        const val = e.target.value.toLowerCase().trim();
-        if (val === '') {
-            commonPlacesSection.classList.remove('hidden');
-            searchResultsSection.classList.add('hidden');
-        } else {
-            commonPlacesSection.classList.add('hidden');
-            searchResultsSection.classList.remove('hidden');
-            
-            // Salles, toilettes et lieux courants dont le nom ou un mot-clé contient la requête
-            // (sans tenir compte des accents)
-            const filtered = state.nodes.filter(n => isSearchable(n.userData) && matchesSearch(n.userData, val));
-            UI.renderSearchResults(filtered, dynamicResultsList, selectLocation);
-        }
-    });
-
-    // Lieux courants : générés à partir des nœuds marqués "Lieu courant" dans l'admin,
-    // une fois le graphe chargé (loadGraphData est asynchrone)
-    graphLoaded.then(() => {
-        const places = getCommonPlaces(state.nodes.map(n => n.userData));
-        UI.renderCommonPlaces(places, commonPlacesList, (place) => {
-            const node = state.nodes.find(n => n.userData.id === place.id);
-            if (node) selectLocation(node);
-        });
-
-        applyDestinationLink();
-    });
-
-    // Lien de destination : communaute/?depuis=Entrée%20Est&vers=P1-4000
-    // On remplit d'abord le départ puis la destination, pour que la carte
-    // finisse centrée sur la destination. Voir docs/liens-destination.md.
-    const applyDestinationLink = () => {
-        const link = parseDestinationParams(window.location.search);
-        const nodesData = state.nodes.map(n => n.userData);
-        const missing = [];
-
-        [['depuis', 'start'], ['vers', 'end']].forEach(([param, target]) => {
-            const name = link[param];
-            if (!name) return;
-            const data = findNodeByName(nodesData, name);
-            const node = data && state.nodes.find(n => n.userData.id === data.id);
-            if (!node) {
-                missing.push(name);
-                return;
+    // ----------------------------------------------------------------
+    // BANNIERE DE REPRISE
+    // ----------------------------------------------------------------
+    function offerResume(session) {
+        const end = nodeById(session.destinationId);
+        if (!end) return false;
+        UI.showResumeBanner({
+            text: `Vers ${end.userData.name}`,
+            onResume: () => {
+                UI.hideResumeBanner();
+                state.endNode = end;
+                state.targetNode = end;
+                state.noStairs = !!session.noStairs;
+                const start = nodeById(session.originId);
+                if (start && session.screen === 'guide') {
+                    state.startNode = start;
+                    const route = computeRoute();
+                    if (route) {
+                        state.activeRoute = route;
+                        state.activeRouteNodes = route.nodes;
+                        state.activeRoutePaths = route.paths;
+                        state.groupedSteps = groupSteps(RouteCtrl.generateItinerarySteps(route));
+                        state.stepIndex = Math.min(session.stepIndex || 0, state.groupedSteps.length - 1);
+                        filterMapElements();
+                        goTo('guide');
+                        renderCurrentStep();
+                        return;
+                    }
+                }
+                if (start && session.screen === 'preview') {
+                    state.startNode = start;
+                    openPreview();
+                    return;
+                }
+                openPlace(end);
+            },
+            onEnd: () => {
+                UI.hideResumeBanner();
+                endTrip();
             }
-            currentSearchTarget = target;
-            selectLocation(node);
         });
+        return true;
+    }
 
+    // ----------------------------------------------------------------
+    // CHARGEMENT INITIAL + REPRISE
+    // ----------------------------------------------------------------
+    graphLoaded.then(() => {
+        bindMarkerClicks();
+        renderHomeResults('');
+
+        // Liens directs ?depuis= / ?vers=
+        const link = parseDestinationParams(window.location.search);
+        const nodesData = state.nodes.map(dataOf);
+        const missing = [];
+        let hasFrom = false;
+        let hasTo = false;
+        if (link.depuis) {
+            const d = findNodeByName(nodesData, link.depuis);
+            const node = d && nodeById(d.id);
+            if (node) { state.startNode = node; hasFrom = true; }
+            else missing.push(link.depuis);
+        }
+        if (link.vers) {
+            const d = findNodeByName(nodesData, link.vers);
+            const node = d && nodeById(d.id);
+            if (node) { state.endNode = node; state.targetNode = node; hasTo = true; }
+            else missing.push(link.vers);
+        }
         if (missing.length > 0) UI.showMessage(`Lieu introuvable : ${missing.join(', ')}`);
-    };
 
-    UI.setupSwipeToClose(searchOverlay, () => minimizeSearchOverlay());
-    UI.setupSwipeToClose(routeOverlay, () => minimizeRouteOverlay());
-
-    map.on('click', () => {
-        if (!floorMenu.classList.contains('hidden')) {
-            floorMenu.classList.add('hidden');
-            btnToggleFloors.classList.remove('hidden');
-        }
-        if (!searchOverlay.classList.contains('hidden')) minimizeSearchOverlay();
-        if (!routeOverlay.classList.contains('hidden')) minimizeRouteOverlay();
-    });
-
-    // ==========================================
-    // ETAT DE NAVIGATION ACTIVE (GPS)
-    // ==========================================
-    let currentSteps = []; 
-    let activeStepIndex = 0; 
-    const mapElement = document.getElementById('map');
-
-    const updateNavigationUI = () => {
-        if (currentSteps.length === 0) return;
-        const step = currentSteps[activeStepIndex];
-        
-        UI.updateNavigationCard(step, activeStepIndex, currentSteps.length);
-
-        if (state.currentFloor !== step.node.userData.floor) {
-            setFloor(step.node.userData.floor);
-            UI.updateFloorMenuUI(step.node.userData.floor);
-        }
-
-        state.activeRoutePaths = routeOverlay.fullRoutePaths.slice(step.pathIndex);
-        filterMapElements(state.currentFloor);
-        map.flyTo(step.node.getLatLng(), 19, {duration: 0.5});
-        /*mapElement.style.transform = step.angle !== 0 ? `rotate(${step.angle}deg)` : `rotate(0deg)`;*/
-    };
-
-    document.getElementById('btn-prev-step').addEventListener('click', () => {
-        if (activeStepIndex > 0) { activeStepIndex--; updateNavigationUI(); }
-    });
-
-    document.getElementById('btn-next-step').addEventListener('click', () => {
-        if (activeStepIndex < currentSteps.length - 1) { activeStepIndex++; updateNavigationUI(); }
-    });
-
-    document.getElementById('btn-quit-navigation').addEventListener('click', () => {
-        UI.toggleNavigationMode(false);
-        state.activeRoutePaths = routeOverlay.fullRoutePaths; // Restaure la ligne
-        filterMapElements(state.currentFloor);
-        openRouteOverlay(); 
-    });
-
-    document.getElementById('btn-lets-go').addEventListener('click', () => {
-        if (!state.startNode || !state.endNode) return UI.showToast("Veuillez définir un départ et une arrivée.", 'warning');
-
-        const route = RouteCtrl.calculateRoute(state.startNode, state.endNode);
-        if (route) {
-            state.activeRouteNodes = route.nodes;
-            routeOverlay.fullRoutePaths = route.paths;
-            state.activeRoutePaths = route.paths;
-
-            currentSteps = RouteCtrl.generateItinerarySteps(route);
-            activeStepIndex = 0;
-
-            UI.toggleNavigationMode(true); // Cache tout le bas et ouvre le GPS
-            updateNavigationUI();
+        if (hasFrom && hasTo) {
+            openPreview();
+        } else if (hasTo) {
+            openPlace(state.endNode);
         } else {
-            UI.showToast("Aucun itinéraire trouvé.", 'error');
+            // Reprise depuis la derniere session (si pas de lien direct)
+            const session = loadSession();
+            if (session && session.destinationId && !offerResume(session)) {
+                clearSession();
+            }
         }
+
+        updateBuildingPill();
     });
 
-    // ==========================================
-    // GESTION DES OPTIONS D'ITINÉRAIRE
-    // ==========================================
-    // On récupére les boutons dans la section ".route-options"
-    const pmrGroupBtns = document.querySelectorAll('.route-options:nth-of-type(1) .toggle-btn');
-    const envGroupBtns = document.querySelectorAll('.route-options:nth-of-type(3) .toggle-btn');
-
-    // Bouton "Marche"
-    pmrGroupBtns[0].addEventListener('click', () => {
-        pmrGroupBtns[0].classList.add('active');
-        pmrGroupBtns[1].classList.remove('active');
-        state.routePrefPmr = false;
+    // ----------------------------------------------------------------
+    // SERVICE WORKER : BANNIERE "DISPONIBLE HORS LIGNE"
+    // ----------------------------------------------------------------
+    let caching = true;
+    if ('serviceWorker' in navigator) {
+        UI.setOfflineStatus({ mode: 'loading', text: 'Préparation hors ligne…' });
+    }
+    window.addEventListener('ouqac:sw-unavailable', () => {
+        caching = false;
+        UI.setOfflineStatus({ mode: 'hidden' });
     });
 
-    // Bouton "Fauteuil (PMR)"
-    pmrGroupBtns[1].addEventListener('click', () => {
-        pmrGroupBtns[1].classList.add('active');
-        pmrGroupBtns[0].classList.remove('active');
-        state.routePrefPmr = true;
+    window.addEventListener('ouqac:cache-progress', (e) => {
+        const d = e.detail || {};
+        if (!d.total) return;
+        const pct = Math.round((d.loaded / d.total) * 100);
+        UI.setOfflineStatus({ mode: 'loading', text: `Préparation hors ligne… ${pct}%` });
+    });
+    window.addEventListener('ouqac:cache-ready', () => {
+        caching = false;
+        UI.setOfflineStatus({ mode: 'ready', text: 'Disponible hors ligne' });
+        setTimeout(() => UI.setOfflineStatus({ mode: 'hidden' }), 4000);
+    });
+    window.addEventListener('ouqac:cache-error', () => {
+        caching = false;
+        UI.setOfflineStatus({
+            mode: 'error',
+            text: 'Préparation hors ligne incomplète',
+            actionLabel: 'Réessayer',
+            onAction: () => {
+                UI.setOfflineStatus({ mode: 'loading', text: 'Nouvelle tentative…' });
+                if (window.__ouqacSW && window.__ouqacSW.active) {
+                    window.__ouqacSW.active.postMessage({ type: 'retry-precache' });
+                }
+            }
+        });
     });
 
-    // Bouton "Extérieur"
-    envGroupBtns[0].addEventListener('click', () => {
-        envGroupBtns[0].classList.add('active');
-        envGroupBtns[1].classList.remove('active');
-        state.routePrefEnvironment = 'outdoor';
-    });
-
-    // Bouton "Intérieur"
-    envGroupBtns[1].addEventListener('click', () => {
-        envGroupBtns[1].classList.add('active');
-        envGroupBtns[0].classList.remove('active');
-        state.routePrefEnvironment = 'indoor';
-    });
+    // Si le SW est deja controleur sans message (recharge), on l'annonce
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        // Pas de certitude que le precache soit complet ; on tente une maj passive apres 4s
+        setTimeout(() => {
+            if (caching) UI.setOfflineStatus({ mode: 'hidden' });
+        }, 4000);
+    }
 });
