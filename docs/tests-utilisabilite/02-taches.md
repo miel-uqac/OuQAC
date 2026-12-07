@@ -1,0 +1,112 @@
+# 02 Tâches et scénarios
+
+Trois tâches, formulées en scénarios (contexte + objectif), sans jamais
+indiquer où cliquer. L'ordre est randomisé entre participants pour éviter
+l'effet d'apprentissage sur la première tâche. Durée visée : environ 3
+minutes au total.
+
+Les critères de réussite sont évalués en observant l'objet `state` du module
+`communaute/js/state.js`. Aucune modification du code métier n'est
+nécessaire : le runner lit l'état en continu.
+
+## T1. Itinéraire entre deux salles de deux étages (facile)
+
+### Scénario affiché au participant
+
+> Vous venez d'arriver à l'UQAC et vous êtes dans le local **P1-1**. Votre
+> prochain cours a lieu au local **P2-3**. Trouvez le chemin pour vous
+> rendre à votre cours.
+
+### Critère de réussite (automatique)
+
+```
+state.startNode?.name === "P1-1"
+&& state.endNode?.name === "P2-3"
+&& state.activeRouteNodes.length > 0
+```
+
+### Résultats possibles
+
+| Résultat | Condition |
+|---|---|
+| Succès | Critère rempli dans les 90 secondes |
+| Succès avec difficulté | Critère rempli, mais plus de 2 tentatives avant |
+| Échec | Un itinéraire est lancé mais pas entre `P1-1` et `P2-3` |
+| Abandon | Rien après 90 secondes, ou la personne annonce renoncer |
+
+Timeout : **90 secondes**. Pondération dans le total : 1 min visée.
+
+## T2. Itinéraire adapté à un fauteuil roulant (moyen)
+
+### Scénario affiché au participant
+
+> Votre ami arrive en fauteuil roulant et doit se rendre du local **V1-1010**
+> au local **P2-3**. Trouvez un chemin qui lui convient.
+
+### Critère de réussite (automatique)
+
+```
+state.routePrefPmr === true
+&& state.startNode?.name === "V1-1010"
+&& state.endNode?.name === "P2-3"
+&& state.activeRouteNodes.length > 0
+```
+
+### Résultats possibles
+
+| Résultat | Condition |
+|---|---|
+| Succès | Critère rempli dans les 90 secondes |
+| Succès partiel | Itinéraire correct mais PMR non activé (à noter) |
+| Échec | Mauvaises salles |
+| Abandon | Rien après 90 secondes |
+
+Timeout : **90 secondes**. Pondération : 1 min 20 visée.
+
+## T3. Localiser une salle sans construire d'itinéraire (plus dur)
+
+### Scénario affiché au participant
+
+> Vous voulez simplement voir sur le plan où se trouve le local **V2-1450**.
+
+### Critère de réussite (automatique)
+
+```
+state.targetNode?.name === "V2-1450"
+&& state.activeRouteNodes.length === 0
+```
+
+La deuxième condition distingue bien la fonctionnalité **recherche** de la
+fonctionnalité **itinéraire**, qui est un confusion possible.
+
+### Résultats possibles
+
+| Résultat | Condition |
+|---|---|
+| Succès | Critère rempli dans les 60 secondes |
+| Succès avec itinéraire | Le local est bien localisé mais via la création d'un itinéraire (observable : `state.activeRouteNodes.length > 0`). À noter comme indice d'un problème de découvrabilité de la recherche. |
+| Échec | Un autre local est centré |
+| Abandon | Rien après 60 secondes |
+
+Timeout : **60 secondes**. Pondération : 40 s visée.
+
+## Entre chaque tâche
+
+- Message neutre : « Merci. Tâche suivante. »
+- SEQ posé juste après le résultat (succès ou échec), cf. [03-mesures.md](03-mesures.md).
+- L'état de l'application est **réinitialisé** entre deux tâches (rechargement
+  léger du runner, pas de l'application) pour que le participant reparte d'une
+  page propre.
+
+## Après la dernière tâche
+
+Un lien vers un questionnaire SUS (10 questions, Google Form) est affiché,
+ainsi qu'un bouton pour télécharger ses propres mesures (JSON) en cas de
+besoin.
+
+## Vérifications avant de lancer les tests
+
+- [ ] Les noms `P1-1`, `P2-3`, `V1-1010`, `V2-1450` existent dans
+      `graph/graph.json` (vérifié le 2026-12-06).
+- [ ] Les trois tâches sont réalisables à la souris et au tactile.
+- [ ] Un test pilote a été réalisé avec un coéquipier (cf. [05-script-accueil.md](05-script-accueil.md)).
