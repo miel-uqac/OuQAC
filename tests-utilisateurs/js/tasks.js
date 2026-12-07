@@ -60,10 +60,10 @@ export const tasks = [
     },
     {
         id: 'T4',
-        title: "Changer d'étage",
-        scenario: "Le plan affiche le rez-de-chaussée. Vous voulez consulter le plan du 4e étage.",
+        title: 'Changer de niveau',
+        scenario: "Le plan affiche le niveau 0. Vous voulez consulter le plan du niveau 4.",
         timeoutMs: 45_000,
-        // setFloor() stocke l'étage en chaîne ("0" à "4") dans state.currentFloor
+        // setFloor() stocke le niveau en chaîne ("0" à "4") dans state.currentFloor
         check: (s) => String(s.currentFloor) === '4',
     },
 ];

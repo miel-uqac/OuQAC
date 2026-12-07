@@ -211,6 +211,32 @@ code {
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
 
+/* Variante posée à la place du bouton photo : même gabarit que .btn-icon
+ * de l'application (50 px, coins 12 px) pour que la rangée du bas reste
+ * identique. pointer-events: auto car le conteneur parent les désactive. */
+.tu-task-btn-docked {
+    position: relative;
+    top: auto;
+    right: auto;
+    z-index: auto;
+    width: 50px;
+    height: 50px;
+    border-radius: 12px;
+    pointer-events: auto;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+}
+
+/* Quand le panneau Itinéraire ou la recherche est ouvert, ils recouvrent
+ * la rangée du bas : le T passe alors en haut à droite pour rester
+ * accessible, puis revient à sa place à la fermeture. */
+body:has(#route-overlay:not(.hidden)) .tu-task-btn-docked,
+body:has(#search-overlay:not(.hidden)) .tu-task-btn-docked {
+    position: fixed;
+    top: calc(16px + env(safe-area-inset-top));
+    right: 16px;
+    z-index: 10000;
+}
+
 /* ============================================================
  * Modale de rappel de consigne (déclenchée par le bouton « T »)
  * ============================================================ */

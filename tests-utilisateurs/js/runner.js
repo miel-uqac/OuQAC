@@ -73,7 +73,16 @@ export async function startRunner() {
 
     const taskButton = createTaskButton();
     taskButton.addEventListener('click', openRecallModal);
-    document.body.appendChild(taskButton);
+    // Le T prend la place du bouton photo (Scanner / AR, sans effet) dans la
+    // rangée de boutons du bas. Seulement dans ce DOM de test : l'application
+    // elle-même n'est pas modifiée. Repli : coin haut droit.
+    const cameraButton = document.querySelector('.floating-buttons .btn-camera');
+    if (cameraButton) {
+        taskButton.classList.add('tu-task-btn-docked');
+        cameraButton.replaceWith(taskButton);
+    } else {
+        document.body.appendChild(taskButton);
+    }
 
     for (let i = 0; i < session.tasksOrder.length; i++) {
         const id = session.tasksOrder[i];

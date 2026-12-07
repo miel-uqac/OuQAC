@@ -9,7 +9,7 @@ Les critères de réussite sont évalués en observant l'objet `state` du module
 `communaute/js/state.js`. Aucune modification du code métier n'est
 nécessaire : le runner lit l'état en continu.
 
-## T1. Itinéraire entre deux salles de deux étages (facile)
+## T1. Itinéraire entre deux salles de deux niveaux (facile)
 
 ### Scénario affiché au participant
 
@@ -90,12 +90,12 @@ fonctionnalité **itinéraire**, qui est un confusion possible.
 
 Timeout : **60 secondes**. Pondération : 40 s visée.
 
-## T4. Changer d'étage (facile)
+## T4. Changer de niveau (facile)
 
 ### Scénario affiché au participant
 
-> Le plan affiche le rez-de-chaussée. Vous voulez consulter le plan du
-> **4e étage**.
+> Le plan affiche le niveau 0. Vous voulez consulter le plan du
+> **niveau 4**.
 
 ### Critère de réussite (automatique)
 
@@ -103,18 +103,18 @@ Timeout : **60 secondes**. Pondération : 40 s visée.
 String(state.currentFloor) === "4"
 ```
 
-L'étage affiché est réinitialisé à « 0 » avant la tâche, donc le critère
-n'est jamais rempli au départ. Le sélecteur d'étage (bouton « Changer de
-niveau ») dit « Niveau » alors que la consigne dit « étage » : la tâche
-mesure aussi si ce décalage de vocabulaire gêne. Il propose aussi les
-niveaux 5 à 7, qui n'ont pas de plan : à observer.
+Le niveau affiché est réinitialisé à « 0 » avant la tâche (rechargement de
+la page), donc le critère n'est jamais rempli au départ. Le vocabulaire est
+celui de l'application et de l'équipe (« niveau », cf.
+`docs/convention-niveaux.md`). À observer : le sélecteur (bouton « Changer
+de niveau ») propose aussi les niveaux 5 à 7, qui n'ont pas de plan.
 
 ### Résultats possibles
 
 | Résultat | Condition |
 |---|---|
-| Succès | Étage 4 affiché dans les 45 secondes |
-| Échec | Un autre étage est affiché |
+| Succès | Niveau 4 affiché dans les 45 secondes |
+| Échec | Un autre niveau est affiché |
 | Abandon | Rien après 45 secondes |
 
 Timeout : **45 secondes**. Pondération : 15 s visée.
