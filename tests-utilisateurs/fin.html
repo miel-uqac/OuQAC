@@ -3,97 +3,132 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Merci - Test d'OùQAC</title>
+    <title>Questionnaire final - Test d'OùQAC</title>
     <link rel="stylesheet" href="style.css">
     <link rel="icon" href="../communaute/icons/icon.svg" type="image/svg+xml">
 </head>
 <body class="tu-page">
     <main class="tu-page-wrap">
-        <h1>Merci.</h1>
+        <h1>Dernière étape</h1>
         <p class="tu-lead">
-            Vos réponses sont enregistrées dans votre navigateur. Il reste
-            deux étapes rapides pour clôturer votre session.
+            Merci d'avoir fait les trois tâches. Pour clôturer, un court
+            questionnaire de deux minutes. <strong>Nous testons le site
+            web, pas vous</strong> : il n'y a pas de bonne ou mauvaise
+            réponse, répondez spontanément.
+        </p>
+        <p class="tu-note">
+            Session&nbsp;: <code id="sessionId">...</code>
         </p>
 
-        <section class="tu-card">
-            <h2>1. Questionnaire final</h2>
-            <p>Dix énoncés standards (System Usability Scale) et deux
-            questions ouvertes. Environ deux minutes.</p>
-            <p>
-                <a
-                    id="link-sus"
-                    class="tu-btn tu-btn-primary"
-                    href="#"
-                    target="_blank"
-                    rel="noopener">
-                    Répondre au questionnaire
-                </a>
-            </p>
-            <p class="tu-note">
-                Indiquez votre identifiant de session dans la première
-                question du formulaire : <code id="sessionId">...</code>
-            </p>
+        <form id="form-final" novalidate>
+            <section class="tu-card">
+                <h2>Votre ressenti</h2>
+                <p class="tu-note">
+                    Pour chaque énoncé, choisissez un chiffre de 1 (pas
+                    du tout d'accord) à 5 (tout à fait d'accord). 3 veut
+                    dire « j'hésite ».
+                </p>
+                <div id="sus-container"></div>
+            </section>
+
+            <section class="tu-card">
+                <h2>Vos impressions</h2>
+                <p>
+                    <label for="q_deroute">
+                        <strong>Qu'est-ce qui vous a le plus dérouté dans OùQAC ?</strong>
+                        <span class="tu-note">Un détail, un bouton, une icône, un enchaînement. Un seul mot suffit.</span>
+                    </label>
+                    <textarea id="q_deroute" name="q_deroute" rows="3" maxlength="1000"></textarea>
+                </p>
+                <p>
+                    <label for="q_plu">
+                        <strong>Qu'est-ce qui vous a le plus plu ?</strong>
+                        <span class="tu-note">Les points positifs comptent autant que les problèmes.</span>
+                    </label>
+                    <textarea id="q_plu" name="q_plu" rows="3" maxlength="1000"></textarea>
+                </p>
+                <p>
+                    <label for="q_magique">
+                        Si vous aviez une baguette magique, qu'est-ce que vous changeriez en premier ? <span class="tu-note">(facultatif)</span>
+                    </label>
+                    <textarea id="q_magique" name="q_magique" rows="2" maxlength="500"></textarea>
+                </p>
+            </section>
+
+            <section class="tu-card">
+                <h2>Un peu de contexte <span class="tu-note">(facultatif)</span></h2>
+                <p>
+                    <label for="ctx_previous_use">Avant aujourd'hui, aviez-vous déjà utilisé OùQAC ?</label>
+                    <select id="ctx_previous_use" name="ctx_previous_use">
+                        <option value="">Préfère ne pas répondre</option>
+                        <option>Non, jamais</option>
+                        <option>Une ou deux fois</option>
+                        <option>Régulièrement</option>
+                    </select>
+                </p>
+                <p>
+                    <label for="ctx_map_skill">Êtes-vous à l'aise avec les cartes numériques en général (Google Maps, Apple Plans, Maps.me) ?</label>
+                    <select id="ctx_map_skill" name="ctx_map_skill">
+                        <option value="">Préfère ne pas répondre</option>
+                        <option>Pas du tout</option>
+                        <option>Un peu</option>
+                        <option>À l'aise</option>
+                        <option>Très à l'aise</option>
+                    </select>
+                </p>
+                <p>
+                    <label for="ctx_device">Appareil utilisé pour ce test ?</label>
+                    <select id="ctx_device" name="ctx_device">
+                        <option value="">Préfère ne pas répondre</option>
+                        <option>Téléphone</option>
+                        <option>Tablette</option>
+                        <option>Ordinateur</option>
+                    </select>
+                </p>
+            </section>
+
+            <div id="form-status" class="tu-form-status" role="status" aria-live="polite"></div>
+
+            <div class="tu-actions">
+                <button id="btn-submit" class="tu-btn tu-btn-primary" type="submit">
+                    Envoyer mes réponses
+                </button>
+            </div>
+        </form>
+
+        <section id="result-area" class="tu-card tu-card-success" hidden>
+            <h2>Merci !</h2>
+            <p>Vos réponses sont bien enregistrées côté équipe.</p>
+            <p id="score-line" class="tu-note"></p>
+            <p>Vous pouvez fermer cet onglet.</p>
         </section>
 
         <section class="tu-card">
-            <h2>2. Envoyer vos mesures à l'équipe</h2>
-            <p>Téléchargez ce petit fichier JSON (il contient les temps,
-            les clics, les SEQ, aucune donnée personnelle) et envoyez-le à
-            l'équipe par Discord ou courriel.</p>
+            <h2>Sauvegarde locale</h2>
+            <p class="tu-note">
+                En cas de pépin lors de l'envoi, vous pouvez télécharger
+                une copie de vos mesures brutes et nous l'envoyer par
+                Discord ou courriel.
+            </p>
             <p>
                 <button id="btn-download" class="tu-btn" type="button">
-                    Télécharger mes mesures (JSON)
+                    Télécharger mes réponses (JSON)
                 </button>
             </p>
-            <p class="tu-note">
-                Vous pouvez aussi visualiser le contenu ci-dessous avant de l'envoyer.
-            </p>
-            <pre id="session-preview" class="tu-json"></pre>
         </section>
 
         <section class="tu-card">
-            <h2>Recommencer ?</h2>
-            <p>Si vous souhaitez refaire le test avec une nouvelle session
-            (par exemple pour une autre personne qui emprunte le même
-            appareil), le bouton ci-dessous efface la session courante.</p>
+            <h2>Recommencer</h2>
+            <p class="tu-note">
+                Si quelqu'un d'autre utilise le même appareil, un nouveau
+                départ efface la session courante.
+            </p>
             <p>
-                <a href="./" class="tu-btn tu-btn-ghost" id="btn-restart">
-                    Nouvelle session
-                </a>
+                <a href="./" class="tu-btn tu-btn-ghost" id="btn-restart">Nouvelle session</a>
             </p>
         </section>
     </main>
 
-    <script type="module">
-        import { load, downloadJson, clear } from './js/collecteur.js';
-
-        // À remplacer par le vrai lien Google Form une fois créé
-        const SUS_FORM_URL = 'https://forms.gle/REMPLACER-PAR-LE-LIEN';
-
-        const session = load();
-        const previewEl = document.getElementById('session-preview');
-        const sessionIdEl = document.getElementById('sessionId');
-        const linkSus = document.getElementById('link-sus');
-        const btnDownload = document.getElementById('btn-download');
-        const btnRestart = document.getElementById('btn-restart');
-
-        if (!session) {
-            previewEl.textContent = 'Aucune session trouvée dans ce navigateur.';
-            btnDownload.disabled = true;
-            sessionIdEl.textContent = 'inconnu';
-            linkSus.href = SUS_FORM_URL;
-        } else {
-            sessionIdEl.textContent = session.sessionId;
-            previewEl.textContent = JSON.stringify(session, null, 2);
-            linkSus.href = SUS_FORM_URL;
-            btnDownload.addEventListener('click', () => downloadJson(session));
-        }
-
-        btnRestart.addEventListener('click', (e) => {
-            e.preventDefault();
-            clear();
-            location.href = './';
-        });
-    </script>
+    <script type="module" src="./js/fin.js"></script>
 </body>
 </html>

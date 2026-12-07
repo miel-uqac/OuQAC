@@ -1,42 +1,65 @@
-# 10 Formulaire SUS (Google Form)
+# 10 Questionnaire final (SUS + ouvertes)
 
-Brouillon à copier-coller dans un nouveau Google Form. Les 10 énoncés
-viennent du SUS (System Usability Scale, Brooke 1986), dans l'ordre et la
-traduction française du cours 8WEB101. Les deux questions ouvertes
-suivent la recommandation explicite du cours (« Qu'est-ce qui vous a le
-plus dérouté ? Qu'est-ce qui vous a le plus plu ? »).
+Le questionnaire final est **intégré dans l'application**, pas dans un
+Google Form. La page `tests-utilisateurs/fin.html` affiche les 10
+énoncés SUS, deux questions ouvertes et trois questions facultatives de
+contexte, puis envoie l'ensemble à **Formspree** (endpoint HTTPS
+gratuit, dashboard web + notification email).
 
-## Paramètres du formulaire
+Ce fichier documente le contenu du questionnaire et la configuration de
+l'envoi. Les énoncés eux-mêmes vivent dans
+[`tests-utilisateurs/js/sus.js`](../../tests-utilisateurs/js/sus.js) ;
+le rendu du formulaire est fait par
+[`tests-utilisateurs/js/fin.js`](../../tests-utilisateurs/js/fin.js).
+
+## Pourquoi pas Google Form
+
+- **Moins de friction côté participant** : pas de redirection hors
+  domaine, pas de champ à recopier (le sessionId est injecté
+  automatiquement), moins d'abandon entre le parcours et le
+  questionnaire.
+- **Corrélation automatique** : les mesures du parcours (temps, clics,
+  SEQ par tâche) sont envoyées dans la même soumission que les
+  réponses SUS, dans un seul enregistrement.
+- **Pas de compte Google côté participant** : l'équipe garde la main
+  sur ses propres données, sans passer par un formulaire tiers.
+
+## Endpoint Formspree
 
 | Paramètre | Valeur |
 |---|---|
-| Nom | Test d'utilisabilité d'OùQAC – Questionnaire final |
-| Description | Court questionnaire de deux minutes. Merci d'avoir participé. Nous testons le site web, pas vous : il n'y a pas de bonne ou mauvaise réponse. |
-| Collecter l'adresse courriel | **Désactivé** (le cours insiste : pas de données personnelles) |
-| Limiter à 1 réponse | **Désactivé** (sinon il faut un compte Google, friction inutile) |
-| Thème | Par défaut, sans logo tiers |
+| URL | `https://formspree.io/f/manrkadb` |
+| Compte propriétaire | équipe OùQAC (voir avec Malo) |
+| Plan | Gratuit (50 soumissions / mois) |
+| Format envoyé | JSON applicatif (`Content-Type: application/json`) |
 
-## Q0. Identifiant de session
+La constante `FORMSPREE_ENDPOINT` est en haut de
+[`tests-utilisateurs/js/fin.js`](../../tests-utilisateurs/js/fin.js).
+Pour basculer sur un autre endpoint (compte différent, Netlify Forms,
+Supabase, backend maison), il suffit de changer cette ligne.
 
-- **Type** : Texte (réponse courte)
-- **Obligatoire** : oui
-- **Question** : Identifiant de votre session (affiché sur la page « Merci » du test, format `xxxx-xxxx`)
-- **Aide** : Exemple : `5dnj-s6cw`. Si vous ne l'avez pas, laissez un trait.
+### Que reçoit le dashboard Formspree
 
-## Section « Facilité d'utilisation »
+Chaque soumission arrive avec les champs suivants, à plat (visibles
+comme colonnes dans Formspree) :
 
-Rappel à mettre dans la description de la section :
+- Identité : `sessionId`, `startedAt`, `finishedAt`, `userAgent`,
+  `viewport`, `consentMode`, `tasksOrder`.
+- Pour chaque tâche : `task_T1_result`, `task_T1_time_s`,
+  `task_T1_clicks`, `task_T1_seq` (idem T2, T3).
+- Score SUS : `susScore` (0 à 100), `susInterpretation` (Très bon /
+  Acceptable / Moyen / Mauvais).
+- 10 réponses SUS : `sus1` à `sus10` (chacune un entier 1 à 5).
+- Questions ouvertes : `q_deroute`, `q_plu`, `q_magique`.
+- Contexte : `ctx_previous_use`, `ctx_map_skill`, `ctx_device`.
+- Archive complète JSON : `rawJson` (contient toute la session brute).
 
-> Pour chaque énoncé ci-dessous, indiquez à quel point vous êtes d'accord.
-> Répondez spontanément, sans trop réfléchir. 3 veut dire « j'hésite ».
+## Contenu du questionnaire
 
-Pour chaque énoncé : type **Échelle linéaire** de **1** (étiquette gauche :
-« Pas du tout d'accord ») à **5** (étiquette droite : « Tout à fait
-d'accord »), obligatoire.
+### Les 10 énoncés SUS
 
-Les 10 énoncés, toujours dans cet ordre (les impairs sont positifs, les
-pairs sont négatifs : c'est voulu, pour que la personne ne réponde pas en
-pilote automatique) :
+Toujours dans l'ordre d'origine du cours, pour que le calcul standard
+s'applique :
 
 1. Je voudrais utiliser ce site fréquemment.
 2. Ce site est inutilement complexe.
@@ -49,80 +72,40 @@ pilote automatique) :
 9. Je me suis senti·e très en confiance en utilisant ce site.
 10. J'ai eu besoin d'apprendre beaucoup de choses avant de pouvoir utiliser ce site.
 
-## Section « Vos impressions »
+Échelle de 1 (« Pas du tout d'accord ») à 5 (« Tout à fait d'accord »).
+Calcul dans `calculateSusScore` de
+[`tests-utilisateurs/js/sus.js`](../../tests-utilisateurs/js/sus.js).
 
-Deux questions ouvertes (type **Paragraphe**, non obligatoire pour ne pas
-bloquer les personnes pressées) :
+### Questions ouvertes
 
-### Q11
+- Qu'est-ce qui vous a le plus **dérouté** dans OùQAC ?
+- Qu'est-ce qui vous a le plus **plu** ?
+- (facultatif) Si vous aviez une baguette magique, qu'est-ce que vous
+  changeriez en premier ?
 
-> Qu'est-ce qui vous a le plus **dérouté** dans OùQAC ?
+### Contexte (toutes facultatives)
 
-Aide : Un détail, un bouton, un enchaînement, une icône, n'importe quoi.
-Même un seul mot nous aide.
+- Avant aujourd'hui, aviez-vous déjà utilisé OùQAC ? _(Non jamais / Une
+  ou deux fois / Régulièrement)_
+- Êtes-vous à l'aise avec les cartes numériques en général ? _(Pas du
+  tout / Un peu / À l'aise / Très à l'aise)_
+- Appareil utilisé pour ce test ? _(Téléphone / Tablette / Ordinateur)_
 
-### Q12
+## Fallback si l'envoi échoue
 
-> Qu'est-ce qui vous a le plus **plu** ?
-
-Aide : Pareil, un détail suffit. Les points positifs comptent autant que
-les problèmes.
-
-### Q13 (facultatif)
-
-> Si vous aviez une baguette magique, qu'est-ce que vous changeriez en
-> premier ?
-
-Cette question aide à prioriser les recommandations : ce qui ressort
-spontanément est souvent ce qui gêne le plus en pratique.
-
-## Section « Un peu de contexte »
-
-Trois questions courtes, **facultatives**, en toute fin :
-
-### Q14
-
-- **Type** : Choix multiple
-- **Question** : Avant aujourd'hui, aviez-vous déjà utilisé OùQAC ?
-- **Options** : Non, jamais / Une ou deux fois / Régulièrement
-
-### Q15
-
-- **Type** : Choix multiple
-- **Question** : Êtes-vous à l'aise avec les cartes numériques en général (Google Maps, Apple Plans, Maps.me) ?
-- **Options** : Pas du tout / Un peu / À l'aise / Très à l'aise
-
-### Q16
-
-- **Type** : Choix multiple
-- **Question** : Appareil utilisé pour ce test ?
-- **Options** : Téléphone / Tablette / Ordinateur
-
-## Après la création
-
-1. Créer le formulaire dans Google Drive (compte équipe, pas personnel).
-2. Dans **Paramètres → Réponses** : s'assurer que « Envoyer aux
-   participants une copie de leur réponse » est désactivé (pas de collecte
-   de courriel).
-3. Récupérer le lien court (« Lien → Envoyer → bouton Raccourcir »).
-4. Mettre à jour la constante `SUS_FORM_URL` dans
-   [`tests-utilisateurs/fin.html`](../../tests-utilisateurs/fin.html) :
-   remplacer `https://forms.gle/REMPLACER-PAR-LE-LIEN` par le vrai lien.
-5. Ajouter l'URL ici pour référence :
-
-```
-Lien du formulaire : (à remplir)
-Date de création  : (à remplir)
-Réponses          : (à remplir, lien vers l'onglet Réponses)
-```
+Si le POST vers Formspree échoue (coupure réseau, quota dépassé,
+compte désactivé), la page affiche un message d'erreur et laisse le
+participant télécharger ses réponses en JSON pour nous les transmettre
+à la main. La session reste intacte en `localStorage`.
 
 ## Rappel : ce qu'on évite
 
 Les erreurs classiques du cours, appliquées au questionnaire :
 
 - **Ne pas** poser de question suggestive type « Trouvez-vous que c'est
-  simple ? ». Les énoncés SUS sont équilibrés positif/négatif exprès.
-- **Ne pas** ajouter de question qui demande à la personne de deviner ce
-  qu'on attend (« Trouvez-vous le site professionnel ? »).
-- **Ne pas** multiplier les questions ouvertes. Deux, c'est assez pour
-  obtenir des réponses complètes ; au-delà, taux d'abandon qui augmente.
+  simple ? ». Les énoncés SUS sont équilibrés positif/négatif exprès
+  pour éviter les réponses en pilote automatique.
+- **Ne pas** multiplier les questions ouvertes. Deux suffisent pour
+  obtenir des réponses complètes ; au-delà, le taux d'abandon monte.
+- **Ne pas** demander de données personnelles (nom, courriel). Le
+  sessionId anonyme est la seule clé de corrélation.

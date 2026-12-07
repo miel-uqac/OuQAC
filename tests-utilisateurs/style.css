@@ -333,6 +333,133 @@ body:has(.tu-banner) #app {
 }
 
 /* ============================================================
+ * Formulaire final (fin.html) : SUS, ouvertes, contexte
+ * ============================================================ */
+
+#form-final label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 500;
+}
+
+#form-final label .tu-note {
+    display: block;
+    font-weight: 400;
+    margin-top: 2px;
+}
+
+#form-final textarea,
+#form-final select {
+    width: 100%;
+    font: inherit;
+    padding: 10px 12px;
+    border: 1px solid var(--tu-border);
+    border-radius: 8px;
+    background: #ffffff;
+    box-sizing: border-box;
+    resize: vertical;
+}
+
+#form-final textarea:focus,
+#form-final select:focus {
+    outline: 2px solid var(--tu-primary);
+    outline-offset: 1px;
+    border-color: var(--tu-primary);
+}
+
+/* Les 10 énoncés SUS : titre puis une échelle 1 à 5 */
+.tu-sus-row {
+    border: none;
+    padding: 10px 0 14px;
+    margin: 0;
+    border-bottom: 1px solid var(--tu-border);
+}
+.tu-sus-row:last-of-type {
+    border-bottom: none;
+}
+
+.tu-sus-statement {
+    padding: 0;
+    margin-bottom: 10px;
+    font-weight: 500;
+    font-size: 0.95rem;
+}
+
+.tu-sus-scale {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto auto auto minmax(0, 1fr);
+    gap: 6px;
+    align-items: center;
+}
+
+.tu-sus-end-label {
+    color: var(--tu-muted);
+    font-size: 0.8rem;
+    line-height: 1.2;
+}
+
+.tu-sus-end-label:first-child { text-align: right; }
+.tu-sus-end-label:last-child  { text-align: left; }
+
+.tu-sus-option {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    border: 1px solid var(--tu-border);
+    border-radius: 8px;
+    background: #ffffff;
+    padding: 4px 6px;
+    font-weight: 500;
+    user-select: none;
+}
+
+.tu-sus-option input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.tu-sus-option:hover {
+    background: var(--tu-card);
+}
+
+.tu-sus-option:has(input:checked) {
+    background: var(--tu-primary);
+    color: #ffffff;
+    border-color: var(--tu-primary);
+}
+
+.tu-sus-option:has(input:focus-visible) {
+    outline: 2px solid var(--tu-primary);
+    outline-offset: 2px;
+}
+
+.tu-sus-num {
+    font-size: 0.95rem;
+}
+
+/* Statut de l'envoi */
+.tu-form-status {
+    min-height: 1.4em;
+    margin: 12px 0 0;
+    padding: 0 4px;
+    font-size: 0.9rem;
+}
+.tu-form-status-info    { color: var(--tu-muted); }
+.tu-form-status-error   { color: var(--tu-danger); }
+.tu-form-status-success { color: var(--tu-success); }
+
+.tu-card-success {
+    border-color: var(--tu-success);
+    background: #f0fdf4;
+}
+
+/* ============================================================
  * Petits écrans
  * ============================================================ */
 
@@ -345,4 +472,15 @@ body:has(.tu-banner) #app {
         text-align: center;
     }
     .tu-page h1 { font-size: 1.5rem; }
+
+    .tu-sus-scale {
+        grid-template-columns: repeat(5, 1fr);
+    }
+    .tu-sus-end-label {
+        grid-column: 1 / -1;
+        text-align: center;
+    }
+    .tu-sus-end-label:first-child { order: -1; }
+    .tu-sus-end-label:last-child  { order: 1; }
 }
+

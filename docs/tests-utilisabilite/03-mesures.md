@@ -117,12 +117,17 @@ Un objet JSON de la forme :
 }
 ```
 
-Le SUS et la question ouverte sont collectés séparément dans un Google Form
-(un onglet par session, rattaché à `sessionId`).
+Le SUS et les questions ouvertes sont saisis dans `fin.html` et envoyés
+dans la même soumission que les mesures ci-dessus (voir
+[10-formulaire-sus.md](10-formulaire-sus.md) pour les détails de
+l'endpoint).
 
 ## Rangement
 
-- Mesures auto téléchargées (JSON) : envoyées à l'équipe par le participant
-  (Discord, courriel), classées dans `docs/tests-utilisabilite/resultats/`
-  à l'analyse (non versionnées si elles contiennent des données libres).
-- SUS + question ouverte : export CSV du Google Form, classé pareillement.
+- Tout est envoyé en une seule soumission par participant vers Formspree
+  (voir [10-formulaire-sus.md](10-formulaire-sus.md)) : mesures auto du
+  parcours, SUS et réponses ouvertes dans le même enregistrement.
+- Export CSV ou JSON depuis le dashboard Formspree à l'analyse, classé
+  dans `docs/tests-utilisabilite/resultats/` (non versionné).
+- Fallback : si l'envoi Formspree échoue, le participant télécharge un
+  JSON et nous l'envoie par Discord ou courriel.
