@@ -39,6 +39,7 @@ export async function startRunner() {
     // Import tardif : on ne touche au code métier que si on est en mode test
     const stateModule = await import('../../communaute/js/state.js');
     const { state } = stateModule;
+    const mapModule = await import('../../communaute/js/map.js');
 
     try {
         await waitFor(() => Array.isArray(state.nodes) && state.nodes.length > 0, WAIT_GRAPH_TIMEOUT_MS);
@@ -64,16 +65,20 @@ export async function startRunner() {
         const task = ALL_TASKS.find((t) => t.id === id);
         if (!task) continue;
 
+        // Entre deux tâches : vider l'écran (plus d'itinéraire visible)
+        // et annoncer la nouvelle tâche dans une modale bloquante, pour
+        // qu'on ne confonde pas avec la tâche qu'on vient de finir.
+        // Le bandeau est mis à jour AVANT la modale pour que la nouvelle
+        // consigne apparaisse déjà en arrière-plan.
+        resetAppUi(state, mapModule);
         updateBanner(banner, task, i + 1, session.tasksOrder.length);
-        resetAppState(state);
+        if (i > 0) {
+            await showNextTaskModal(task, i + 1, session.tasksOrder.length);
+        }
 
         const result = await runTask(task, state, banner);
         session.tasks.push({ id: task.id, ...result });
         save(session);
-
-        if (i < session.tasksOrder.length - 1) {
-            await shortBreak('Tâche suivante.');
-        }
     }
 
     session.finishedAt = new Date().toISOString();
@@ -174,6 +179,30 @@ function resetAppState(state) {
     // retrouver la carte dans un état visuel raisonnable.
 }
 
+// Vide l'écran entre deux tâches : state + rendu Leaflet + champ de
+// recherche + overlay de recherche. Sans ça, l'itinéraire précédent
+// restait tracé par-dessus la nouvelle consigne du bandeau.
+function resetAppUi(state, mapModule) {
+    resetAppState(state);
+    try {
+        mapModule.filterMapElements(state.currentFloor);
+    } catch (err) {
+        console.error('[tests-utilisateurs] filterMapElements a échoué', err);
+    }
+    const mainSearchInput = document.querySelector('#main-search-trigger input');
+    if (mainSearchInput) mainSearchInput.value = '';
+    const activeSearchInput = document.getElementById('active-search-input');
+    if (activeSearchInput) activeSearchInput.value = '';
+    const overlay = document.getElementById('search-overlay');
+    if (overlay && !overlay.classList.contains('hidden')) {
+        overlay.classList.add('hidden');
+    }
+    const results = document.getElementById('search-results');
+    if (results) results.classList.add('hidden');
+    const trigger = document.getElementById('main-search-trigger');
+    if (trigger) trigger.classList.remove('hidden');
+}
+
 // ============================================================
 // Popup de résultat, pause, utilitaires
 // ============================================================
@@ -228,13 +257,50 @@ function showResultPopup(outcome) {
     });
 }
 
-async function shortBreak(label) {
-    const el = document.createElement('div');
-    el.className = 'tu-break';
-    el.textContent = label;
-    document.body.appendChild(el);
-    await sleep(900);
-    el.remove();
+// Modale d'intro entre deux tâches : annonce clairement « on change de
+// tâche », rappelle la position dans la série et affiche le scénario.
+// Bloquante tant que « Commencer » n'est pas cliqué, pour qu'on ne
+// confonde pas la nouvelle consigne avec la tâche qu'on vient de finir.
+function showNextTaskModal(nextTask, pos, total) {
+    return new Promise((resolve) => {
+        const modal = document.createElement('div');
+        modal.className = 'tu-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'tu-next-title');
+
+        const content = document.createElement('div');
+        content.className = 'tu-modal-content tu-next';
+
+        const kicker = document.createElement('div');
+        kicker.className = 'tu-next-kicker';
+        kicker.textContent = `Tâche ${pos} sur ${total}`;
+        content.appendChild(kicker);
+
+        const h2 = document.createElement('h2');
+        h2.id = 'tu-next-title';
+        h2.textContent = 'Nouvelle tâche';
+        content.appendChild(h2);
+
+        const p = document.createElement('p');
+        p.className = 'tu-next-scenario';
+        p.textContent = nextTask.scenario;
+        content.appendChild(p);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tu-btn tu-btn-primary tu-result-next';
+        btn.textContent = 'Commencer';
+        btn.addEventListener('click', () => {
+            modal.remove();
+            resolve();
+        });
+        content.appendChild(btn);
+
+        modal.appendChild(content);
+        document.body.appendChild(modal);
+        btn.focus();
+    });
 }
 
 function waitFor(predicate, timeoutMs) {
@@ -257,10 +323,6 @@ function formatTime(ms) {
     const m = Math.floor(total / 60);
     const s = total % 60;
     return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-function sleep(ms) {
-    return new Promise((r) => setTimeout(r, ms));
 }
 
 function shuffle(arr) {
