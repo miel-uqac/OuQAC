@@ -2,128 +2,112 @@
  * ====================================================================
  * APPLICATION : OùQAC - Panel Communauté
  * FICHIER : map.js
- * RÔLE : Carte Leaflet et filtrage contextuel des marqueurs
+ * RÔLE : Carte Leaflet : plans par niveau, cadrage mesuré, toucher sur une salle
  * ====================================================================
+ * DESCRIPTION :
+ * - Aucune limite de déplacement (maxBounds = null) : la fiche basse cache le
+ *   bas de la carte, il faut pouvoir faire remonter une salle vers le haut.
+ * - Les plans de tous les pavillons au niveau affiché sont montrés ; le
+ *   sélecteur de niveaux, lui, est propre au pavillon (shared/js/buildings.js).
+ * - Le cadrage (focusOn, fitLatLngs) utilise la zone RÉELLEMENT libre, mesurée
+ *   dans le DOM : sous la barre du haut, au-dessus de la fiche (ou à droite du
+ *   panneau latéral sur grand écran et en paysage).
  **/
 
 import { CONFIG } from './config.js';
 import { state } from './state.js';
-import { refreshMarkerAppearance } from './controllers/nodeController.js';
 import { createMapInstance, createOverlays, updateFloorOverlays } from '../../shared/js/map.js';
 
-export const map = createMapInstance(CONFIG.MAP_OPTS, CONFIG.MAP_BOUNDS, CONFIG.UQAC_COORDS);
+export const map = createMapInstance(CONFIG.MAP_OPTS, null, CONFIG.UQAC_COORDS);
 const allOverlays = createOverlays(CONFIG.PLANS);
 
 setFloor('0');
 
 export function setFloor(floorId) {
-    state.currentFloor = floorId;
+    state.currentFloor = String(floorId);
     updateFloorOverlays(map, allOverlays, CONFIG.PLANS, floorId);
 }
 
-export function filterMapElements(floorId = state.currentFloor) {
-    const hasRoute = state.activeRouteNodes.length > 0;
-    const screen = state.screen;
+// Panneau latéral : grand écran ou paysage bas (la fiche n'est plus au bas de l'écran)
+export function isSidePanel() {
+    return window.matchMedia('(min-width: 720px), (orientation: landscape) and (max-height: 520px)').matches;
+}
 
-    state.nodes.forEach(node => {
-        const data = node.userData;
-        const isTarget = state.targetNode === node;
-        const isStart = state.startNode === node;
-        const isEnd = state.endNode === node;
-        const inRoute = state.activeRouteNodes.includes(data.id);
-        const isOnFloor = String(data.floor) === String(floorId);
-        const isInteractive = node.options.interactive;
+/**
+ * Zone libre de la carte en pixels du conteneur : {top, left, width, height}.
+ * À appeler une fois la hauteur de la fiche définitive (Sheet.settled()).
+ */
+export function getFreeRect() {
+    const mapRect = map.getContainer().getBoundingClientRect();
+    const sheet = document.getElementById('sheet');
+    const topBar = document.getElementById('top-bar');
+    const margin = 8;
+    let top = margin;
+    let left = margin;
+    let bottom = mapRect.height - margin;
+    let right = mapRect.width - margin;
 
-        let show = false;
-        if (isTarget || isStart || isEnd) show = isOnFloor;
-        else if (inRoute) show = isOnFloor;
-        else if (!hasRoute && isInteractive && (screen === 'home' || screen === 'place' || screen === 'origin')) {
-            // Toutes les salles et lieux courants de l'étage restent cliquables
-            show = isOnFloor;
-        }
+    if (topBar && !topBar.hidden) {
+        const bar = topBar.getBoundingClientRect();
+        top = Math.max(top, bar.bottom - mapRect.top + margin);
+    }
+    if (sheet) {
+        const rect = sheet.getBoundingClientRect();
+        if (isSidePanel()) left = Math.max(left, rect.right - mapRect.left + margin);
+        else bottom = Math.min(bottom, rect.top - mapRect.top - margin);
+    }
+    // Zone minimale pour ne jamais obtenir une hauteur négative
+    if (bottom - top < 80) bottom = top + 80;
+    if (right - left < 80) right = left + 80;
+    return { top, left, width: right - left, height: bottom - top };
+}
 
-        if (show) {
-            if (!map.hasLayer(node)) node.addTo(map);
-            refreshMarkerAppearance(node);
-        } else if (map.hasLayer(node)) {
-            map.removeLayer(node);
-        }
-    });
+// Place un point au centre de la zone libre
+export function focusOn(latlng, { zoom = 20, animate = true } = {}) {
+    if (!latlng) return;
+    const targetZoom = Math.min(Math.max(zoom, map.getMinZoom() || 16), map.getMaxZoom() || 22);
+    const free = getFreeRect();
+    const size = map.getSize();
+    const dx = free.left + free.width / 2 - size.x / 2;
+    const dy = free.top + free.height / 2 - size.y / 2;
+    const point = map.project(latlng, targetZoom).subtract([dx, dy]);
+    const center = map.unproject(point, targetZoom);
+    if (animate) map.flyTo(center, targetZoom, { duration: 0.6 });
+    else map.setView(center, targetZoom, { animate: false });
+}
 
-    // Chemins : uniquement ceux du tracé actif
-    state.paths.forEach(path => {
-        const inRoute = state.activeRoutePaths.includes(path);
-        if (inRoute) {
-            const startNode = state.nodes.find(n => n.userData.id === path.userData.startNode);
-            const endNode = state.nodes.find(n => n.userData.id === path.userData.endNode);
-            const startFloor = startNode ? String(startNode.userData.floor) : null;
-            const endFloor = endNode ? String(endNode.userData.floor) : null;
-            if (startFloor === String(floorId) || endFloor === String(floorId)) {
-                if (!map.hasLayer(path)) path.addTo(map);
-                path.setStyle({ color: '#f4792b', weight: 6, opacity: 0.95, dashArray: null });
-                path.bringToFront();
-            } else {
-                map.removeLayer(path);
-            }
-        } else {
-            map.removeLayer(path);
-        }
+// Cadre un ensemble de points dans la zone libre
+export function fitLatLngs(latlngs, { maxZoom = 20, animate = true } = {}) {
+    const points = (latlngs || []).filter(Boolean);
+    if (points.length === 0) return;
+    const free = getFreeRect();
+    const size = map.getSize();
+    const bounds = L.latLngBounds(points);
+    map.fitBounds(bounds, {
+        paddingTopLeft: [free.left + 12, free.top + 12],
+        paddingBottomRight: [size.x - (free.left + free.width) + 12, size.y - (free.top + free.height) + 12],
+        maxZoom,
+        animate
     });
 }
 
 /**
- * Cadre un lieu au-dessus de la fiche basse pour que la vue utile soit
- * entièrement au-dessus du panneau. On fournit la hauteur visible de la fiche
- * (en pixels) ; la carte décale alors sa cible vers le haut de la moitié
- * de cette hauteur, convertie en latitude.
+ * Nœud le plus proche d'un point touché, au niveau affiché, à moins de maxPx
+ * pixels. `accept(data)` filtre les nœuds possibles. Le plan SVG ne décrit pas
+ * la surface des salles : le nœud documenté du graphe sert de repère de toucher.
  */
-export function flyToLatLng(latlng, { zoom = 20, sheetHeight = 0, duration = 0.8 } = {}) {
-    if (!latlng) return;
-    const targetZoom = Math.min(Math.max(zoom, map.getMinZoom() || 16), map.getMaxZoom() || 22);
-    const pt = map.project(latlng, targetZoom);
-    const mapHeight = map.getSize().y;
-    const visibleCenter = (mapHeight - sheetHeight) / 2;
-    const offsetY = (mapHeight / 2) - visibleCenter;
-    pt.y += offsetY;
-    const adjusted = map.unproject(pt, targetZoom);
-    map.flyTo(adjusted, targetZoom, { duration });
-}
-
-export function buildingAt(latlng) {
-    if (!latlng || !Array.isArray(CONFIG.PLANS)) return null;
-    // On considère qu'on est "dans un pavillon" si le point est à l'intérieur du
-    // polygone formé par topLeft, topRight et bottomLeft des plans. Utilisé pour
-    // afficher "Pavillon Principal" quand l'utilisateur regarde ses salles.
-    const found = CONFIG.PLANS.find(plan => {
-        const [lat1, lng1] = plan.coords.topLeft;
-        const [lat2, lng2] = plan.coords.topRight;
-        const [lat3, lng3] = plan.coords.bottomLeft;
-        const lat4 = lat2 + (lat3 - lat1);
-        const lng4 = lng2 + (lng3 - lng1);
-        const polygon = [[lat1, lng1], [lat2, lng2], [lat4, lng4], [lat3, lng3]];
-        return pointInPolygon([latlng.lat, latlng.lng], polygon);
+export function nodeNear(latlng, floor, accept, maxPx = 44) {
+    const touch = map.latLngToContainerPoint(latlng);
+    let best = null;
+    let bestDistance = maxPx;
+    state.nodes.forEach(marker => {
+        const data = marker.userData;
+        if (String(data.floor) !== String(floor) || !accept(data)) return;
+        const distance = touch.distanceTo(map.latLngToContainerPoint(marker.getLatLng()));
+        if (distance <= bestDistance) {
+            best = marker;
+            bestDistance = distance;
+        }
     });
-    if (!found) return null;
-    return {
-        id: found.id.split('_')[0],
-        name: found.name.replace(/\s*\(Nv .+\)$/i, '').trim()
-    };
-}
-
-function pointInPolygon(point, polygon) {
-    const [x, y] = point;
-    let inside = false;
-    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-        const [xi, yi] = polygon[i];
-        const [xj, yj] = polygon[j];
-        const intersects = ((yi > y) !== (yj > y)) &&
-            (x < (xj - xi) * (y - yi) / (yj - yi + 0.0000001) + xi);
-        if (intersects) inside = !inside;
-    }
-    return inside;
-}
-
-export function floorsAvailable() {
-    const floors = new Set(CONFIG.PLANS.map(p => String(p.floor)));
-    return Array.from(floors).sort((a, b) => Number(a) - Number(b));
+    return best;
 }

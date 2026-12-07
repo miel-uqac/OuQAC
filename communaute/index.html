@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://unpkg.com https://cdnjs.cloudflare.com; font-src https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://tile.openstreetmap.org https://unpkg.com; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,21 +24,25 @@
 <body>
     <div id="app">
         <!-- Carte plein écran -->
-        <div id="map" aria-label="Carte du campus"></div>
+        <div id="map" aria-label="Plan du campus"></div>
 
-        <!-- Bandeau haut : pavillon + étage -->
+        <!-- Bandeau haut : pavillon + niveau -->
         <header id="top-bar" class="top-bar">
-            <div class="building-pill" id="building-pill" hidden>
-                <i class="fa-solid fa-building" aria-hidden="true"></i>
-                <span id="building-name">UQAC</span>
+            <div class="top-item">
+                <button class="chip-btn" type="button" id="btn-building-picker" aria-expanded="false" aria-haspopup="menu" aria-controls="building-menu">
+                    <i class="fa-solid fa-building" aria-hidden="true"></i>
+                    <span id="building-name">Pavillon</span>
+                    <i class="fa-solid fa-chevron-down chip-caret" aria-hidden="true"></i>
+                </button>
+                <div class="pop-menu" id="building-menu" role="menu" aria-label="Pavillons" hidden></div>
             </div>
-            <div class="floor-selector" role="group" aria-label="Choisir un niveau">
-                <button class="floor-chip" type="button" id="btn-floor-picker" aria-expanded="false" aria-haspopup="menu">
+            <div class="top-item floor-selector">
+                <button class="chip-btn" type="button" id="btn-floor-picker" aria-expanded="false" aria-haspopup="menu" aria-controls="floor-menu">
                     <span class="floor-chip-label">Niveau</span>
                     <strong id="floor-current">0</strong>
-                    <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                    <i class="fa-solid fa-chevron-down chip-caret" aria-hidden="true"></i>
                 </button>
-                <div class="floor-menu" id="floor-menu" role="menu" hidden></div>
+                <div class="pop-menu pop-menu-right" id="floor-menu" role="menu" aria-label="Niveaux du pavillon" hidden></div>
             </div>
         </header>
 
@@ -55,178 +59,234 @@
             <button id="btn-retry-load" class="btn btn-ghost" type="button">Réessayer</button>
         </div>
 
-        <!-- Bandeau de téléchargement hors ligne -->
+        <!-- Bandeau de téléchargement hors ligne et de mise à jour -->
         <div id="offline-status" class="offline-status" hidden>
             <span class="offline-status-icon" id="offline-status-icon" aria-hidden="true"></span>
-            <span class="offline-status-text" id="offline-status-text"></span>
+            <span class="offline-status-text" id="offline-status-text" role="status"></span>
             <button id="offline-status-action" type="button" class="offline-status-action" hidden></button>
         </div>
 
-        <!-- Fiche basse : coeur de l'UI -->
-        <section id="sheet" class="sheet sheet-peek" aria-label="Panneau d'information" aria-live="polite">
-            <button class="sheet-handle" id="sheet-handle" type="button" aria-label="Agrandir ou réduire la fiche">
-                <span class="sheet-handle-bar" aria-hidden="true"></span>
-            </button>
+        <!-- Fiche basse : coeur de l'UI. Trois zones par écran : en-tête fixe, liste défilante, actions fixes -->
+        <section id="sheet" class="sheet sheet-peek" data-screen="home" aria-label="Panneau d'information">
+            <div class="sheet-grab">
+                <button class="sheet-handle" id="sheet-handle" type="button" aria-label="Agrandir ou réduire la fiche">
+                    <span class="sheet-handle-bar" aria-hidden="true"></span>
+                </button>
+            </div>
 
-            <div class="sheet-content" id="sheet-content">
-                <!-- Écran : Accueil / Recherche compacte (peek) -->
+            <div class="sheet-body" id="sheet-content">
+                <!-- Écran : Accueil / Recherche -->
                 <div class="screen screen-home" data-screen="home">
-                    <label class="search-row" for="search-input">
-                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                        <input type="text" id="search-input" class="search-input"
-                               placeholder="Chercher une salle ou un lieu"
-                               inputmode="search"
-                               autocomplete="off"
-                               autocapitalize="characters"
-                               spellcheck="false"
-                               aria-label="Chercher une salle ou un lieu"/>
-                        <button type="button" class="search-clear" id="search-clear" hidden aria-label="Effacer la recherche">
-                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                        </button>
-                    </label>
-
-                    <div class="results" id="results" role="listbox" aria-label="Résultats"></div>
+                    <div class="screen-head">
+                        <label class="search-row" for="search-input">
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                            <input type="text" id="search-input" class="search-input"
+                                   placeholder="Chercher une salle ou un lieu"
+                                   inputmode="search" enterkeyhint="search"
+                                   autocomplete="off" autocapitalize="characters" spellcheck="false"
+                                   aria-label="Chercher une salle ou un lieu"/>
+                            <button type="button" class="search-clear" id="search-clear" hidden aria-label="Effacer la recherche">
+                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            </button>
+                        </label>
+                    </div>
+                    <div class="screen-scroll" id="results-scroll">
+                        <div class="results" id="results" role="listbox" aria-label="Résultats"></div>
+                    </div>
                 </div>
 
                 <!-- Écran : Fiche d'un lieu -->
                 <div class="screen screen-place" data-screen="place" hidden>
-                    <div class="place-header">
-                        <div class="place-title">
-                            <h2 id="place-name">—</h2>
-                            <p id="place-sub" class="place-sub"></p>
+                    <div class="screen-head">
+                        <div class="place-header">
+                            <div class="place-title">
+                                <h2 id="place-name">—</h2>
+                                <p id="place-sub" class="place-sub"></p>
+                            </div>
+                            <button type="button" class="btn-circle" id="place-close" aria-label="Retour à la recherche">
+                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            </button>
                         </div>
-                        <button type="button" class="btn-circle" id="place-close" aria-label="Fermer la fiche">
-                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </div>
+                    <div class="screen-scroll">
+                        <dl class="place-meta" id="place-meta"></dl>
+                    </div>
+                    <div class="screen-foot">
+                        <button type="button" id="btn-go" class="btn btn-primary btn-wide">
+                            <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i>
+                            Y aller
                         </button>
                     </div>
-                    <dl class="place-meta" id="place-meta"></dl>
-                    <button type="button" id="btn-go" class="btn btn-primary btn-wide">
-                        <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i>
-                        Y aller
-                    </button>
                 </div>
 
                 <!-- Écran : D'où pars-tu ? -->
                 <div class="screen screen-origin" data-screen="origin" hidden>
-                    <div class="origin-header">
-                        <button type="button" class="btn-back" id="origin-back" aria-label="Retour à la fiche">
-                            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
-                        </button>
-                        <div>
-                            <h2>D'où pars-tu ?</h2>
-                            <p class="origin-hint">À l'intérieur, choisis la salle ou le repère le plus proche. GPS indisponible dans les pavillons.</p>
+                    <div class="screen-head">
+                        <div class="origin-header">
+                            <button type="button" class="btn-back" id="origin-back" aria-label="Retour">
+                                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                            </button>
+                            <div>
+                                <h2>D'où pars-tu ?</h2>
+                                <p class="origin-hint">Choisis une salle ou un repère, ou touche-le sur le plan. Pas de GPS à l'intérieur des pavillons.</p>
+                            </div>
                         </div>
+                        <label class="search-row" for="origin-input">
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                            <input type="text" id="origin-input" class="search-input"
+                                   placeholder="Salle, repère ou lieu de départ"
+                                   inputmode="search" enterkeyhint="search"
+                                   autocomplete="off" autocapitalize="characters" spellcheck="false"
+                                   aria-label="Chercher le départ"/>
+                            <button type="button" class="search-clear" id="origin-clear" hidden aria-label="Effacer la recherche">
+                                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            </button>
+                        </label>
                     </div>
-
-                    <label class="search-row" for="origin-input">
-                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                        <input type="text" id="origin-input" class="search-input"
-                               placeholder="Salle, repère ou lieu de départ"
-                               inputmode="search"
-                               autocomplete="off"
-                               autocapitalize="characters"
-                               spellcheck="false"
-                               aria-label="Chercher le départ"/>
-                        <button type="button" class="search-clear" id="origin-clear" hidden aria-label="Effacer la recherche">
-                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
-                        </button>
-                    </label>
-
-                    <h3 class="section-title">Repères d'entrée</h3>
-                    <div class="results" id="origin-entrances" role="listbox" aria-label="Entrées du campus"></div>
-
-                    <h3 class="section-title" id="origin-results-title" hidden>Résultats</h3>
-                    <div class="results" id="origin-results" role="listbox" aria-label="Résultats de départ"></div>
+                    <div class="screen-scroll">
+                        <div class="results" id="origin-results" role="listbox" aria-label="Résultats de départ"></div>
+                    </div>
                 </div>
 
                 <!-- Écran : Aperçu du trajet -->
                 <div class="screen screen-preview" data-screen="preview" hidden>
-                    <div class="preview-header">
-                        <button type="button" class="btn-back" id="preview-back" aria-label="Changer le départ">
-                            <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                    <div class="screen-head">
+                        <div class="preview-header">
+                            <button type="button" class="btn-back" id="preview-back" aria-label="Retour à la destination">
+                                <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                            </button>
+                            <h2>Aperçu du trajet</h2>
+                        </div>
+                        <div class="route-line">
+                            <div class="route-point"><i class="fa-regular fa-circle" aria-hidden="true"></i><span id="preview-from">—</span></div>
+                            <div class="route-sep" aria-hidden="true"></div>
+                            <div class="route-point"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span id="preview-to">—</span></div>
+                        </div>
+                    </div>
+                    <div class="screen-scroll">
+                        <div class="preview-stats" id="preview-stats"></div>
+
+                        <div class="pref-block">
+                            <label class="toggle-row" for="pref-no-stairs">
+                                <input type="checkbox" id="pref-no-stairs" aria-describedby="pmr-note"/>
+                                <span class="toggle-label"><i class="fa-solid fa-wheelchair-move" aria-hidden="true"></i> Sans escalier (PMR)</span>
+                            </label>
+                            <p class="pref-note" id="pmr-note">Évite les escaliers d'après les liaisons connues. Cela ne garantit pas une accessibilité complète du trajet.</p>
+                        </div>
+
+                        <div class="floor-strip" id="preview-floors" role="group" aria-label="Niveaux du trajet" hidden></div>
+
+                        <div class="preview-error" id="preview-error" role="alert" hidden></div>
+
+                        <div class="preview-steps" id="preview-steps" aria-label="Étapes du trajet"></div>
+                    </div>
+                    <div class="screen-foot">
+                        <button type="button" id="btn-start" class="btn btn-primary btn-wide">
+                            <i class="fa-solid fa-play" aria-hidden="true"></i>
+                            Démarrer le guidage
                         </button>
-                        <h2>Aperçu du trajet</h2>
+                        <button type="button" id="btn-change-origin" class="btn btn-ghost btn-wide">
+                            <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
+                            Changer le départ
+                        </button>
+                        <button type="button" id="btn-change-destination" class="btn btn-ghost btn-wide" hidden>
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                            Changer la destination
+                        </button>
                     </div>
-                    <div class="route-line">
-                        <div class="route-point"><i class="fa-regular fa-circle" aria-hidden="true"></i><span id="preview-from">—</span></div>
-                        <div class="route-sep" aria-hidden="true"></div>
-                        <div class="route-point"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span id="preview-to">—</span></div>
-                    </div>
-                    <div class="preview-stats" id="preview-stats"></div>
-
-                    <label class="toggle-row">
-                        <input type="checkbox" id="pref-no-stairs"/>
-                        <span class="toggle-label"><i class="fa-solid fa-elevator" aria-hidden="true"></i> Sans escalier</span>
-                    </label>
-
-                    <div class="preview-steps" id="preview-steps" aria-label="Étapes du trajet"></div>
-
-                    <div class="preview-error" id="preview-error" hidden></div>
-
-                    <button type="button" id="btn-start" class="btn btn-primary btn-wide">
-                        <i class="fa-solid fa-play" aria-hidden="true"></i>
-                        Démarrer le guidage
-                    </button>
                 </div>
 
                 <!-- Écran : Guidage -->
                 <div class="screen screen-guide" data-screen="guide" hidden>
-                    <div class="guide-card" id="guide-card">
-                        <div class="guide-icon" id="guide-icon" aria-hidden="true"></div>
-                        <div class="guide-text">
-                            <p class="guide-progress" id="guide-progress">—</p>
-                            <h2 class="guide-title" id="guide-title">—</h2>
-                            <p class="guide-detail" id="guide-detail"></p>
+                    <div class="screen-head">
+                        <div class="guide-card" id="guide-card">
+                            <div class="guide-icon" id="guide-icon" aria-hidden="true"></div>
+                            <div class="guide-text">
+                                <p class="guide-progress" id="guide-progress">—</p>
+                                <h2 class="guide-title" id="guide-title">—</h2>
+                                <p class="guide-detail" id="guide-detail"></p>
+                            </div>
                         </div>
                     </div>
-
-                    <div class="guide-context" id="guide-context" hidden>
-                        <button type="button" id="btn-floor-ack" class="btn btn-contextual">
-                            <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-                            <span id="floor-ack-label">Je suis au niveau…</span>
-                        </button>
+                    <div class="screen-scroll">
+                        <div class="guide-context" id="guide-context" hidden>
+                            <button type="button" id="btn-floor-ack" class="btn btn-contextual btn-wide">
+                                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+                                <span id="floor-ack-label">Je suis au niveau…</span>
+                            </button>
+                        </div>
+                        <div class="floor-strip" id="guide-floors" role="group" aria-label="Consulter un niveau du trajet" hidden></div>
+                        <p class="viewing-note" id="viewing-note" hidden></p>
+                        <div class="guide-secondary">
+                            <button type="button" id="btn-overview" class="btn-text">
+                                <i class="fa-regular fa-map" aria-hidden="true"></i>
+                                Voir le trajet
+                            </button>
+                            <button type="button" id="btn-lost" class="btn-text">
+                                <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
+                                Je me suis perdu
+                            </button>
+                        </div>
                     </div>
-
-                    <div class="guide-actions">
+                    <div class="screen-foot screen-foot-row">
                         <button type="button" id="btn-prev" class="btn btn-ghost">
                             <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
-                            Précédent
+                            Étape précédente
                         </button>
                         <button type="button" id="btn-next" class="btn btn-primary">
-                            Suivant
+                            Étape suivante
                             <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                         </button>
-                    </div>
-
-                    <div class="guide-secondary">
-                        <button type="button" id="btn-overview" class="btn-text">
-                            <i class="fa-regular fa-map" aria-hidden="true"></i>
-                            Voir le trajet
+                        <button type="button" id="btn-arrived" class="btn btn-success" hidden>
+                            <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>
+                            Je suis arrivé(e)
                         </button>
-                        <button type="button" id="btn-lost" class="btn-text">
+                    </div>
+                </div>
+
+                <!-- Écran : Je me suis perdu -->
+                <div class="screen screen-lost" data-screen="lost" hidden>
+                    <div class="screen-head">
+                        <div class="lost-card">
+                            <div class="guide-icon" aria-hidden="true"><i class="fa-solid fa-location-pin"></i></div>
+                            <div class="guide-text">
+                                <p class="guide-progress">Dernier repère confirmé</p>
+                                <h2 class="guide-title" id="lost-name">—</h2>
+                                <p class="guide-detail" id="lost-floor"></p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="screen-scroll">
+                        <p class="lost-note">C'est le dernier repère que tu as validé (ou ton départ), pas ta position réelle : l'application ne te localise pas. Ton trajet, ta destination et ton choix « sans escalier » sont conservés.</p>
+                    </div>
+                    <div class="screen-foot">
+                        <button type="button" id="btn-lost-resume" class="btn btn-primary btn-wide">
+                            <i class="fa-solid fa-play" aria-hidden="true"></i>
+                            Reprendre le guidage
+                        </button>
+                        <button type="button" id="btn-lost-origin" class="btn btn-ghost btn-wide">
                             <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
-                            Je me suis perdu
+                            Choisir un autre départ
                         </button>
                     </div>
-
-                    <button type="button" id="btn-arrived" class="btn btn-success btn-wide" hidden>
-                        <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>
-                        Terminer
-                    </button>
                 </div>
 
                 <!-- Écran : Arrivée -->
                 <div class="screen screen-arrived" data-screen="arrived" hidden>
-                    <div class="arrived-check" aria-hidden="true"><i class="fa-solid fa-flag-checkered"></i></div>
-                    <h2>Tu es arrivé(e)</h2>
-                    <p id="arrived-name">—</p>
-                    <button type="button" id="btn-end" class="btn btn-primary btn-wide">Terminer</button>
+                    <div class="screen-scroll screen-center">
+                        <div class="arrived-check" aria-hidden="true"><i class="fa-solid fa-flag-checkered"></i></div>
+                        <h2>Tu es arrivé(e)</h2>
+                        <p id="arrived-name">—</p>
+                    </div>
+                    <div class="screen-foot">
+                        <button type="button" id="btn-end" class="btn btn-primary btn-wide">Terminer</button>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <!-- Fil d'Ariane de navigation (reprise après fermeture) -->
-        <div id="resume-banner" class="resume-banner" hidden>
+        <!-- Reprise après fermeture -->
+        <div id="resume-banner" class="resume-banner" role="dialog" aria-label="Trajet en cours" hidden>
             <div>
                 <strong>Trajet en cours</strong>
                 <span id="resume-text">—</span>
@@ -237,10 +297,8 @@
             </div>
         </div>
 
-        <!-- Messages furtifs pour les lecteurs d'écran -->
+        <!-- Messages pour les lecteurs d'écran -->
         <div id="app-message" class="app-message" role="status" aria-live="polite" hidden></div>
-
-        <!-- Région visuelle pour les toasts -->
         <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
     </div>
 

@@ -85,6 +85,51 @@ export function isSearchable(node) {
     return SEARCHABLE_TYPES.includes(node.type) || node.featured === true;
 }
 
+// ==========================================
+// REPÈRES DOCUMENTÉS (sorties, passerelles, ascenseurs)
+// ==========================================
+// Quand aucun nœud n'est marqué "lieu courant" dans l'admin, la recherche vide
+// propose quand même des lieux réels du graphe : les points d'entrée et de
+// passage nommés. Rien n'est inventé : tout vient des nœuds de graph.json.
+
+const LANDMARK_GROUPS = [
+    { id: 'entrees', label: 'Entrées et sorties', test: node => /(^|[^a-z])(sortie|rue|entree)([^a-z]|$)/.test(normalizeText(node.name)) },
+    { id: 'passerelles', label: 'Passerelles', test: node => /(^|[^a-z])passerelle([^a-z]|$)/.test(normalizeText(node.name)) },
+    { id: 'ascenseurs', label: 'Ascenseurs', test: node => node.type === 'ascenseur' }
+];
+
+// Identifiant du groupe de repères d'un nœud nommé ("entrees", "passerelles", "ascenseurs"), sinon null
+export function landmarkGroup(node) {
+    if (!node || typeof node.name !== 'string' || node.name.trim() === '') return null;
+    const group = LANDMARK_GROUPS.find(candidate => candidate.test(node));
+    return group ? group.id : null;
+}
+
+export function landmarkGroupLabel(groupId) {
+    const group = LANDMARK_GROUPS.find(candidate => candidate.id === groupId);
+    return group ? group.label : '';
+}
+
+// Vrai pour un repère documenté (sortie, passerelle, ascenseur) : cherchable comme destination ou départ
+export function isLandmark(node) {
+    return landmarkGroup(node) !== null;
+}
+
+// Lieux proposés à l'ouverture d'une recherche vide :
+// les lieux courants de l'admin s'il y en a, sinon les repères documentés du graphe
+export function getSuggestedPlaces(nodes) {
+    const featured = getCommonPlaces(nodes);
+    if (featured.length > 0) return { source: 'featured', places: featured };
+    const order = LANDMARK_GROUPS.map(group => group.id);
+    const landmarks = (Array.isArray(nodes) ? nodes : [])
+        .filter(node => isLandmark(node))
+        .sort((a, b) => {
+            const diff = order.indexOf(landmarkGroup(a)) - order.indexOf(landmarkGroup(b));
+            return diff !== 0 ? diff : a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true });
+        });
+    return { source: 'landmarks', places: landmarks };
+}
+
 // "manger, café ,, repas" -> ["manger", "café", "repas"]
 export function parseKeywords(text) {
     if (typeof text !== 'string') return [];

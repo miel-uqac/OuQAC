@@ -12,11 +12,14 @@ export const state = {
     paths: [],
     dataReady: false,
 
-    // Étage visible
+    // Niveau affiché et pavillon courant (id de SHARED_CONFIG.BUILDINGS)
     currentFloor: '0',
+    currentBuilding: 'pp',
 
-    // Écran actif (voir les .screen dans index.html)
+    // Écran actif : home, place, origin, preview, guide, lost, arrived (voir flow.js)
     screen: 'home',
+    // D'où l'on est arrivé dans "D'où pars-tu ?" : new, change, lost
+    originMode: 'new',
 
     // Lieu visé (fiche)
     targetNode: null,
@@ -34,8 +37,11 @@ export const state = {
     groupedSteps: [],
     stepIndex: 0,
 
+    // Recherche de l'accueil, mémorisée pour que Retour la retrouve telle quelle
+    searchSnapshot: { query: '', scrollTop: 0 },
+
     // Préférences utilisateur
-    routePrefPmr: false,            // ancien nom gardé pour compat (mapped sur noStairs)
+    routePrefPmr: false,            // lu par le routeController et par le pilote de tests (= noStairs)
     routePrefEnvironment: 'indoor',
     noStairs: false
 };

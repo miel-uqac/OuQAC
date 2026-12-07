@@ -4,42 +4,40 @@
  * FICHIER : main.js
  * RÔLE : Orchestration de l'expérience publique mobile (feat/PWA)
  * ====================================================================
- * MACHINE A ETATS :
- *   home      : carte + barre de recherche (peek)
- *   place     : fiche d'un lieu (mid)
- *   origin    : choix du depart (mid/full)
- *   preview   : apercu du trajet + option sans escalier (mid)
- *   guide     : guidage etape par etape (peek quand reduit)
- *   arrived   : ecran d'arrivee (mid)
+ * ÉCRANS (state.screen, règles dans flow.js) :
+ *   home    : recherche ; lieux courants quand le champ est vide
+ *   place   : fiche d'un lieu (même fiche depuis la recherche ou le plan)
+ *   origin  : "D'où pars-tu ?" (recherche ou toucher sur le plan)
+ *   preview : aperçu du trajet, niveaux consultables, sans escalier (PMR)
+ *   guide   : guidage étape par étape, progression visible sur la carte
+ *   lost    : "Je me suis perdu" : dernier repère confirmé, trajet conservé
+ *   arrived : arrivée
  *
- * Persistance : destination, depart, preference et etape sont ecrits
- *   dans localStorage via persistence.js a chaque transition, pour que
- *   l'utilisateur puisse ranger son telephone et reprendre.
+ * Règles de cadrage : on attend toujours la hauteur définitive de la fiche
+ * (Sheet.settled) puis on mesure la zone libre de la carte (map.getFreeRect).
+ * Persistance : destination, départ, préférence et étape sont écrits à chaque
+ * transition ; l'étape suffit à retrouver les mêmes segments après rechargement.
  **/
 
-import { map, setFloor, filterMapElements, flyToLatLng, buildingAt, floorsAvailable } from './map.js';
+import { map, setFloor, focusOn, fitLatLngs, nodeNear } from './map.js';
 import { loadGraphData } from './controllers/dataController.js';
 import * as RouteCtrl from './controllers/routeController.js';
 import * as UI from './views/ui.js';
+import * as Layer from './routeLayer.js';
+import { CONFIG } from './config.js';
 import { state } from './state.js';
 import { Sheet } from './sheet.js';
+import { bindViewport } from './viewport.js';
 import { groupSteps } from './stepGrouper.js';
-import { getCommonPlaces, matchesSearch, isSearchable } from '../../shared/js/places.js';
+import { getConfirmedNodeIndex, getStepRange } from './progress.js';
+import { getMapTapAction, getBackTarget, describeLostState, applyNewOrigin, shouldAutoResume } from './flow.js';
+import { getSuggestedPlaces, matchesSearch, isSearchable, isLandmark } from '../../shared/js/places.js';
+import { getBuildings, getBuildingFloors, getFloorAvailability, buildingOfNode, buildingAtPoint, nearestBuilding, planPolygon } from '../../shared/js/buildings.js';
 import { parseDestinationParams, findNodeByName } from '../../shared/js/links.js';
 import { loadSession, saveSession, clearSession } from './persistence.js';
 
-const ENTRANCE_PATTERNS = [
-    /sortie/i,
-    /rue/i,
-    /ext/i,
-    /entr[ée]e/i,
-    /passerelle/i
-];
-
-function isEntrance(data) {
-    if (!data || !data.name) return false;
-    return ENTRANCE_PATTERNS.some(re => re.test(data.name));
-}
+const LEVEL_BY_SCREEN = { home: 'peek', place: 'peek', origin: 'mid', preview: 'mid', guide: 'mid', lost: 'mid', arrived: 'peek' };
+const TAB_FLAG = 'ouqac.tab';
 
 function nodeById(id) {
     if (!id) return null;
@@ -50,59 +48,148 @@ function dataOf(node) {
     return node && node.userData ? node.userData : null;
 }
 
-function sheetHeightPx() {
-    const sheet = document.getElementById('sheet');
-    return sheet ? sheet.getBoundingClientRect().height : 0;
+function nodesData() {
+    return state.nodes.map(dataOf);
 }
 
-// Hauteur ATTENDUE de la fiche selon un palier donné, sans dépendre du
-// moment où CSS a fini de transitionner : utile pour cadrer un lieu
-// au-dessus d'une fiche qui s'apprête à monter.
-function sheetHeightFor(level) {
-    const vh = window.innerHeight || 800;
-    if (level === 'peek') return 112;
-    if (level === 'mid') return Math.round(vh * 0.48);
-    if (level === 'full') return Math.round(vh * 0.9);
-    return sheetHeightPx();
-}
+const isOriginCandidate = data => isSearchable(data) || isLandmark(data);
 
 document.addEventListener('DOMContentLoaded', () => {
     const sheet = new Sheet(document.getElementById('sheet'));
     const graphLoaded = loadGraphData();
+    Layer.mountLayers();
 
     // ----------------------------------------------------------------
-    // SELECTEUR D'ETAGES
+    // CADRAGE (toujours après la hauteur définitive de la fiche)
     // ----------------------------------------------------------------
-    const btnFloorPicker = document.getElementById('btn-floor-picker');
-    UI.renderFloorMenu(floorsAvailable(), state.currentFloor, (floor) => {
-        setFloor(floor);
-        UI.updateFloorChip(floor);
-        filterMapElements(floor);
-        updateBuildingPill();
-    });
+    let frameToken = 0;
 
-    btnFloorPicker.addEventListener('click', () => UI.toggleFloorMenu());
-    document.addEventListener('click', (e) => {
-        if (!e.target.closest('.floor-selector')) UI.toggleFloorMenu(false);
-    });
-
-    function changeFloor(floor) {
-        if (String(state.currentFloor) === String(floor)) return;
-        setFloor(floor);
-        UI.updateFloorChip(floor);
-        filterMapElements(floor);
+    function stepFloor(step) {
+        const floor = step && (step.fromFloor || (dataOf(step.node) || {}).floor);
+        return floor === undefined || floor === null ? null : String(floor);
     }
 
+    // Points du trajet sur un niveau, ou sur tous
+    function routePoints(floor = null) {
+        return state.activeRoute ? Layer.routeLatLngs(state.activeRoute, floor) : [];
+    }
+
+    function activeStepPoints() {
+        const step = state.groupedSteps[state.stepIndex];
+        if (!step || !state.activeRoute) return [];
+        const [start, end] = getStepRange(state.groupedSteps, state.stepIndex);
+        const ids = state.activeRoute.nodes.slice(start, Math.min(end, state.activeRoute.nodes.length - 1) + 1);
+        return ids.map(nodeById).filter(n => n && String(n.userData.floor) === state.currentFloor).map(n => n.getLatLng());
+    }
+
+    async function frame(kind) {
+        const token = ++frameToken;
+        await sheet.settled();
+        if (token !== frameToken) return;
+        if (kind === 'place' && state.targetNode) {
+            focusOn(state.targetNode.getLatLng(), { zoom: 20 });
+        } else if (kind === 'route-all') {
+            fitLatLngs(routePoints());
+        } else if (kind === 'route-floor') {
+            const points = routePoints(state.currentFloor);
+            fitLatLngs(points.length ? points : routePoints());
+        } else if (kind === 'step') {
+            const points = activeStepPoints();
+            if (points.length >= 2) fitLatLngs(points, { maxZoom: 20 });
+            else if (points.length === 1) focusOn(points[0], { zoom: 20 });
+            else fitLatLngs(routePoints(state.currentFloor));
+        } else if (kind === 'lost' && lostNode) {
+            focusOn(lostNode.getLatLng(), { zoom: 20 });
+        } else if (kind === 'building') {
+            const plan = CONFIG.PLANS.find(p => p.building === state.currentBuilding && String(p.floor) === state.currentFloor);
+            if (plan) fitLatLngs(planPolygon(plan), { maxZoom: 19 });
+        }
+    }
+
+    function currentFrameKind() {
+        if (state.screen === 'place') return 'place';
+        if (state.screen === 'preview') return state.activeRoute ? 'route-all' : null;
+        if (state.screen === 'guide') return 'step';
+        if (state.screen === 'lost') return 'lost';
+        return null;
+    }
+
+    let reframeTimer = null;
+    bindViewport(() => {
+        map.invalidateSize({ pan: false });
+        clearTimeout(reframeTimer);
+        reframeTimer = setTimeout(() => {
+            const kind = currentFrameKind();
+            if (kind) frame(kind);
+        }, 160);
+    });
+
     // ----------------------------------------------------------------
-    // ETAT DE L'ECRAN (machine a etats)
+    // PAVILLON ET NIVEAUX (sélecteur propre au pavillon courant)
     // ----------------------------------------------------------------
-    function goTo(screen) {
+    function refreshBuildingUi() {
+        const availability = getFloorAvailability(CONFIG.PLANS, nodesData(), state.currentBuilding);
+        UI.renderFloorMenu(availability, state.currentFloor, floor => showFloor(floor, { refit: true }));
+        UI.renderBuildingMenu(getBuildings(CONFIG.PLANS, CONFIG.BUILDINGS), state.currentBuilding, chooseBuilding);
+    }
+
+    function setBuilding(id) {
+        if (!id || id === state.currentBuilding) return;
+        state.currentBuilding = id;
+        refreshBuildingUi();
+    }
+
+    // Un lieu sélectionné prime sur le centre de la carte pour désigner le pavillon
+    function contextNode() {
+        if (state.screen === 'guide') return state.groupedSteps[state.stepIndex] ? state.groupedSteps[state.stepIndex].node : null;
+        if (state.screen === 'lost') return lostNode;
+        return state.targetNode || state.endNode || state.startNode;
+    }
+
+    function syncBuilding() {
+        const ref = contextNode();
+        const id = ref
+            ? buildingOfNode(CONFIG.PLANS, ref.userData)
+            : buildingAtPoint(CONFIG.PLANS, map.getCenter());
+        if (id) setBuilding(id);
+    }
+
+    function showFloor(floor, { refit = false } = {}) {
+        const next = String(floor);
+        const changed = next !== state.currentFloor;
+        setFloor(next);
+        UI.updateFloorChip(next);
+        redraw();
+        updateViewingNote();
+        if (changed && refit && state.activeRoute) frame('route-floor');
+    }
+
+    function chooseBuilding(id) {
+        state.currentBuilding = id;
+        const floors = getBuildingFloors(CONFIG.PLANS, id);
+        const floor = floors.includes(state.currentFloor) ? state.currentFloor : floors.includes('0') ? '0' : floors[0];
+        setFloor(floor);
+        refreshBuildingUi();
+        redraw();
+        frame('building');
+    }
+
+    document.getElementById('btn-building-picker').addEventListener('click', () => UI.toggleMenu('building'));
+    document.getElementById('btn-floor-picker').addEventListener('click', () => UI.toggleMenu('floor'));
+    document.addEventListener('click', event => {
+        if (!event.target.closest('.top-item')) UI.toggleMenu(null, false);
+    });
+
+    // ----------------------------------------------------------------
+    // ÉCRAN COURANT, SÉLECTION ET TRAJET SUR LA CARTE
+    // ----------------------------------------------------------------
+    let lostNode = null;
+
+    function goTo(screen, { level } = {}) {
         state.screen = screen;
         UI.showScreen(screen);
-        if (screen === 'home') sheet.setLevel('peek');
-        else if (screen === 'place' || screen === 'preview' || screen === 'arrived') sheet.setLevel('mid');
-        else if (screen === 'origin') sheet.setLevel('mid');
-        else if (screen === 'guide') sheet.setLevel('mid');
+        sheet.setLevel(level || LEVEL_BY_SCREEN[screen]);
+        redraw();
         persistCurrent();
     }
 
@@ -111,307 +198,280 @@ document.addEventListener('DOMContentLoaded', () => {
             destinationId: state.endNode ? state.endNode.userData.id : null,
             originId: state.startNode ? state.startNode.userData.id : null,
             noStairs: state.noStairs,
-            screen: state.screen,
+            // "Je me suis perdu" se reprend sur le guidage
+            screen: state.screen === 'lost' ? 'guide' : state.screen,
             stepIndex: state.stepIndex
         });
     }
 
-    function updateBuildingPill() {
-        const center = map.getCenter();
-        const building = buildingAt(center);
-        UI.updateBuildingPill(building);
-    }
-
-    // ----------------------------------------------------------------
-    // CLIC SUR UNE SALLE DE LA CARTE
-    // ----------------------------------------------------------------
-    function bindMarkerClicks() {
-        state.nodes.forEach(marker => {
-            if (!marker.options.interactive) return;
-            if (marker.__ouqacBound) return;
-            marker.on('click', () => {
-                openPlace(marker);
+    function redraw() {
+        const floor = state.currentFloor;
+        const routeShown = state.activeRoute && ['preview', 'guide', 'lost'].includes(state.screen);
+        if (routeShown) {
+            Layer.clearSelection();
+            Layer.drawRoute({
+                route: state.activeRoute,
+                steps: state.groupedSteps,
+                stepIndex: state.screen === 'preview' ? null : state.stepIndex,
+                floor
             });
-            marker.__ouqacBound = true;
-        });
+            if (state.screen === 'lost') Layer.drawLandmark(lostNode && String(lostNode.userData.floor) === floor ? lostNode : null);
+        } else {
+            Layer.clearRoute();
+            if (state.screen === 'arrived') Layer.clearSelection();
+            else Layer.drawSelection({ target: state.targetNode, origin: ['origin', 'preview'].includes(state.screen) ? state.startNode : null, floor });
+        }
+    }
+
+    function blurActive() {
+        if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur();
     }
 
     // ----------------------------------------------------------------
-    // ECRAN "HOME" : RECHERCHE
+    // ACCUEIL : RECHERCHE
     // ----------------------------------------------------------------
     const searchInput = document.getElementById('search-input');
     const searchClear = document.getElementById('search-clear');
     const resultsBox = document.getElementById('results');
+    const resultsScroll = document.getElementById('results-scroll');
 
     function renderHomeResults(query) {
         const q = (query || '').trim();
         searchClear.hidden = q === '';
         if (q === '') {
-            // Affiche les lieux courants quand rien n'est tape
-            const common = getCommonPlaces(state.nodes.map(dataOf));
-            if (common.length === 0) {
-                UI.renderResults(resultsBox, [], { emptyHint: null, onPick: () => {} });
-                return;
-            }
-            UI.renderResults(resultsBox, common, {
-                onPick: (data) => {
-                    const node = nodeById(data.id);
-                    if (node) openPlace(node);
-                }
-            });
+            // Champ vide ou vidé : on retrouve toujours les lieux courants
+            UI.renderSuggestions(resultsBox, getSuggestedPlaces(nodesData()), pickFromSearch);
             return;
         }
-        const matches = state.nodes
-            .map(dataOf)
-            .filter(d => d && isSearchable(d) && matchesSearch(d, q))
-            .slice(0, 50);
-
-        UI.renderResults(resultsBox, matches, {
-            emptyHint: 'Essaie sans tiret, sans espace ou un mot-clé.',
-            onPick: (data) => {
-                const node = nodeById(data.id);
-                if (node) openPlace(node);
-            }
-        });
+        const matches = nodesData().filter(d => d && isSearchable(d) && matchesSearch(d, q)).slice(0, 50);
+        UI.renderResults(resultsBox, matches, { emptyHint: 'Essaie sans tiret, sans espace ou un mot-clé.', onPick: pickFromSearch });
     }
 
-    searchInput.addEventListener('focus', () => {
-        sheet.setLevel('full');
-    });
+    function pickFromSearch(data) {
+        const node = nodeById(data.id);
+        if (node) openPlace(node);
+    }
 
-    searchInput.addEventListener('blur', () => {
-        // Si rien d'autre n'est actif, on redescend
-        setTimeout(() => {
-            if (document.activeElement && document.activeElement.closest('.screen-home')) return;
-            if (state.screen === 'home' && !searchInput.value) sheet.setLevel('peek');
-        }, 50);
-    });
-
+    searchInput.addEventListener('focus', () => sheet.setLevel('full'));
     searchInput.addEventListener('input', () => renderHomeResults(searchInput.value));
-
     searchClear.addEventListener('click', () => {
         searchInput.value = '';
         renderHomeResults('');
+        resultsScroll.scrollTop = 0;
         searchInput.focus();
     });
 
-    // Tap sur la carte : reduit la fiche et masque le clavier
-    map.on('click', () => {
-        if (document.activeElement && typeof document.activeElement.blur === 'function') {
-            document.activeElement.blur();
-        }
-        if (state.screen === 'home') sheet.setLevel('peek');
-        else if (state.screen === 'place') sheet.setLevel('peek');
-        else if (state.screen === 'guide') sheet.setLevel('peek');
-    });
-
-    map.on('moveend', updateBuildingPill);
-
-    // ----------------------------------------------------------------
-    // ECRAN "PLACE" : FICHE D'UN LIEU
-    // ----------------------------------------------------------------
-    function openPlace(node) {
-        if (!node) return;
-        const data = node.userData;
-        state.targetNode = node;
-        state.endNode = node;
-        changeFloor(data.floor);
-        filterMapElements(data.floor);
-
-        UI.renderPlaceCard(data, {
-            onClose: closePlace,
-            onGo: () => openOrigin()
-        });
-        goTo('place');
-        // Centre la salle au-dessus de la hauteur CIBLE de la fiche (mid),
-        // pas de la hauteur actuelle au moment du clic.
-        flyToLatLng(node.getLatLng(), { zoom: 20, sheetHeight: sheetHeightFor('mid') });
-    }
-
-    function closePlace() {
+    // Retour à l'accueil : la recherche est restituée telle qu'elle était (texte, résultats, défilement)
+    function showHome({ restore = true } = {}) {
         state.targetNode = null;
         state.endNode = null;
-        filterMapElements();
-        searchInput.value = '';
-        renderHomeResults('');
-        goTo('home');
+        state.startNode = null;
+        clearRoute();
+        const snap = restore ? state.searchSnapshot : { query: '', scrollTop: 0, expanded: false };
+        searchInput.value = snap.query;
+        renderHomeResults(snap.query);
+        goTo('home', { level: snap.expanded ? 'mid' : 'peek' });
+        requestAnimationFrame(() => requestAnimationFrame(() => { resultsScroll.scrollTop = snap.scrollTop; }));
+        syncBuilding();
     }
 
     // ----------------------------------------------------------------
-    // ECRAN "ORIGIN" : D'OU PARS-TU ?
+    // TOUCHER SUR LE PLAN
+    // ----------------------------------------------------------------
+    map.on('click', event => {
+        blurActive();
+        UI.toggleMenu(null, false);
+        const action = getMapTapAction(state.screen);
+        if (action === 'ignore') return; // guidage, aperçu, arrivée : un toucher accidentel ne change rien
+        const node = nodeNear(event.latlng, state.currentFloor, action === 'choose-origin' ? isOriginCandidate : isSearchable);
+        if (node) {
+            if (action === 'open-place') openPlace(node);
+            else chooseOrigin(node);
+            return;
+        }
+        if (state.screen === 'home' || state.screen === 'place') sheet.collapseAtMost('peek');
+    });
+
+    map.on('moveend', () => {
+        if (!contextNode()) syncBuilding();
+    });
+
+    // ----------------------------------------------------------------
+    // FICHE D'UN LIEU
+    // ----------------------------------------------------------------
+    function clearRoute() {
+        state.activeRoute = null;
+        state.activeRouteNodes = [];
+        state.activeRoutePaths = [];
+        state.groupedSteps = [];
+        state.stepIndex = 0;
+        lostNode = null;
+    }
+
+    function openPlace(node) {
+        if (!node) return;
+        if (state.screen === 'home') {
+            state.searchSnapshot = { query: searchInput.value, scrollTop: resultsScroll.scrollTop, expanded: sheet.level !== 'peek' };
+        }
+        blurActive();
+        state.startNode = null;
+        clearRoute();
+        showPlace(node);
+    }
+
+    function showPlace(node) {
+        state.targetNode = node;
+        state.endNode = node;
+        const data = node.userData;
+        setBuilding(buildingOfNode(CONFIG.PLANS, data));
+        setFloor(data.floor);
+        UI.updateFloorChip(String(data.floor));
+        UI.renderPlaceCard(data, { onClose: goBack, onGo: () => openOrigin('new') });
+        goTo('place');
+        frame('place');
+    }
+
+    // ----------------------------------------------------------------
+    // "D'OÙ PARS-TU ?"
     // ----------------------------------------------------------------
     const originInput = document.getElementById('origin-input');
     const originClear = document.getElementById('origin-clear');
     const originResultsBox = document.getElementById('origin-results');
-    const originResultsTitle = document.getElementById('origin-results-title');
-    const originEntrancesBox = document.getElementById('origin-entrances');
 
-    function openOrigin() {
-        const entrances = state.nodes
-            .map(dataOf)
-            .filter(d => d && isEntrance(d))
-            .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    function renderOriginResults(query) {
+        const q = (query || '').trim();
+        originClear.hidden = q === '';
+        if (q === '') {
+            // Champ vide ou vidé : suggestions de départ (repères documentés compris)
+            UI.renderSuggestions(originResultsBox, getSuggestedPlaces(nodesData()), pickOrigin);
+            return;
+        }
+        const matches = nodesData().filter(d => d && isOriginCandidate(d) && matchesSearch(d, q)).slice(0, 50);
+        UI.renderResults(originResultsBox, matches, { emptyHint: 'Essaie un numéro de salle proche.', onPick: pickOrigin });
+    }
 
-        UI.renderResults(originEntrancesBox, entrances, {
-            onPick: (data) => {
-                const node = nodeById(data.id);
-                if (node) chooseOrigin(node);
-            }
-        });
+    function pickOrigin(data) {
+        const node = nodeById(data.id);
+        if (node) chooseOrigin(node);
+    }
 
+    function openOrigin(mode) {
+        state.originMode = mode;
         originInput.value = '';
-        originClear.hidden = true;
-        originResultsTitle.hidden = true;
-        originResultsBox.innerHTML = '';
-        const entrancesSection = document.getElementById('origin-entrances');
-        const entrancesTitle = document.querySelector('.screen-origin .section-title');
-        if (entrancesSection) entrancesSection.hidden = false;
-        if (entrancesTitle) entrancesTitle.hidden = false;
-
-        document.getElementById('origin-back').onclick = () => {
-            if (state.targetNode) openPlace(state.targetNode);
-            else goTo('home');
-        };
-
+        renderOriginResults('');
+        originResultsBox.parentElement.scrollTop = 0;
+        document.getElementById('origin-back').onclick = goBack;
         goTo('origin');
     }
 
     originInput.addEventListener('focus', () => sheet.setLevel('full'));
-    originInput.addEventListener('input', () => {
-        const q = originInput.value.trim();
-        originClear.hidden = q === '';
-        const entrancesSection = document.getElementById('origin-entrances');
-        const entrancesTitle = document.querySelector('.screen-origin .section-title');
-        if (q === '') {
-            originResultsTitle.hidden = true;
-            originResultsBox.innerHTML = '';
-            entrancesSection.hidden = false;
-            if (entrancesTitle) entrancesTitle.hidden = false;
-            return;
-        }
-        entrancesSection.hidden = true;
-        if (entrancesTitle) entrancesTitle.hidden = true;
-        const matches = state.nodes
-            .map(dataOf)
-            .filter(d => d && (isSearchable(d) || isEntrance(d)) && matchesSearch(d, q))
-            .slice(0, 50);
-        originResultsTitle.hidden = false;
-        UI.renderResults(originResultsBox, matches, {
-            emptyHint: 'Essaie un numéro de salle proche.',
-            onPick: (data) => {
-                const node = nodeById(data.id);
-                if (node) chooseOrigin(node);
-            }
-        });
-    });
-
+    originInput.addEventListener('input', () => renderOriginResults(originInput.value));
     originClear.addEventListener('click', () => {
         originInput.value = '';
-        originClear.hidden = true;
-        originResultsTitle.hidden = true;
-        originResultsBox.innerHTML = '';
+        renderOriginResults('');
+        originResultsBox.parentElement.scrollTop = 0;
         originInput.focus();
     });
 
+    // Le départ change ; la destination, la préférence "sans escalier" restent
     function chooseOrigin(node) {
         if (!node) return;
         if (!state.endNode) {
-            // cas limite : destination perdue, on repasse par la recherche
             UI.showToast('Choisis d\'abord une destination.', 'warning');
-            goTo('home');
+            showHome();
             return;
         }
+        blurActive();
+        const next = applyNewOrigin(
+            { originId: null, destinationId: state.endNode.userData.id, noStairs: state.noStairs, stepIndex: state.stepIndex },
+            node.userData.id
+        );
         state.startNode = node;
+        state.stepIndex = next.stepIndex;
+        state.originMode = 'new';
         openPreview();
     }
 
     // ----------------------------------------------------------------
-    // ECRAN "PREVIEW" : APERCU DU TRAJET
+    // APERÇU DU TRAJET
     // ----------------------------------------------------------------
     function computeRoute() {
-        state.routePrefPmr = state.noStairs; // reutilise le filtre "pas d'escalier" du routeController
+        state.routePrefPmr = state.noStairs; // le routeController lit ce champ
         return RouteCtrl.calculateRoute(state.startNode, state.endNode);
+    }
+
+    function setRoute(route) {
+        state.activeRoute = route;
+        state.activeRouteNodes = route.nodes;
+        state.activeRoutePaths = route.paths;
+        state.groupedSteps = groupSteps(RouteCtrl.generateItinerarySteps(route), route.paths.length);
     }
 
     function openPreview() {
         const startData = dataOf(state.startNode);
         const endData = dataOf(state.endNode);
+        const handlers = {
+            onBack: goBack,
+            onStart: startGuide,
+            onToggleNoStairs: value => {
+                state.noStairs = !!value;
+                persistCurrent();
+                openPreview();
+            },
+            onChangeOrigin: () => openOrigin('change'),
+            onChangeDestination: () => {
+                state.startNode = null;
+                clearRoute();
+                showHome();
+            }
+        };
+        const base = { origin: startData, destination: endData, noStairs: state.noStairs };
 
         if (startData && endData && startData.id === endData.id) {
-            UI.renderPreview({
-                origin: startData, destination: endData,
-                groupedSteps: null, warning: '<strong>Tu es déjà à destination.</strong>',
-                noStairs: state.noStairs
-            }, { onBack: () => openOrigin(), onStart: () => {}, onToggleNoStairs: toggleNoStairs });
+            clearRoute();
+            UI.renderPreview({ ...base, groupedSteps: null, mode: 'same', warning: '<strong>Le départ est déjà ta destination.</strong> Choisis un autre départ.' }, handlers);
+            renderPreviewFloors();
             goTo('preview');
             return;
         }
 
         const route = computeRoute();
         if (!route) {
+            // Plus de trajet : on retire l'ancien tracé, l'option reste proposée
+            clearRoute();
             UI.renderPreview({
-                origin: startData, destination: endData,
-                groupedSteps: null,
+                ...base, groupedSteps: null, mode: 'noroute',
                 warning: state.noStairs
-                    ? 'Aucun chemin sans escalier entre ces deux points. Essaie un autre départ ou décoche « Sans escalier ».'
-                    : 'Aucun chemin trouvé. Essaie un autre départ ou une autre destination.',
-                noStairs: state.noStairs
-            }, { onBack: () => openOrigin(), onStart: () => {}, onToggleNoStairs: toggleNoStairs });
+                    ? '<strong>Aucun chemin sans escalier</strong> n\'est documenté entre ces deux points. Change le départ ou la destination, ou décoche « Sans escalier (PMR) ».'
+                    : '<strong>Aucun chemin trouvé</strong> entre ces deux points. Change le départ ou la destination.'
+            }, handlers);
+            renderPreviewFloors();
             goTo('preview');
             return;
         }
 
-        state.activeRoute = route;
-        state.activeRouteNodes = route.nodes;
-        state.activeRoutePaths = route.paths;
-        state.groupedSteps = groupSteps(RouteCtrl.generateItinerarySteps(route));
+        setRoute(route);
         state.stepIndex = 0;
-
-        // Affiche l'étage du départ pour l'aperçu (le guidage les changera ensuite)
-        if (startData && startData.floor !== undefined) {
-            changeFloor(startData.floor);
-        }
-        filterMapElements();
-        fitRouteBounds();
-
-        UI.renderPreview({
-            origin: startData, destination: endData,
-            groupedSteps: state.groupedSteps, warning: null,
-            noStairs: state.noStairs
-        }, {
-            onBack: () => openOrigin(),
-            onStart: () => startGuide(),
-            onToggleNoStairs: toggleNoStairs
-        });
+        setBuilding(buildingOfNode(CONFIG.PLANS, startData));
+        setFloor(startData.floor);
+        UI.updateFloorChip(String(startData.floor));
+        UI.renderPreview({ ...base, groupedSteps: state.groupedSteps, mode: 'ok', warning: null }, handlers);
+        renderPreviewFloors();
         goTo('preview');
+        frame('route-all');
     }
 
-    function toggleNoStairs(value) {
-        state.noStairs = !!value;
-        persistCurrent();
-        openPreview();
-    }
-
-    function fitRouteBounds() {
-        if (!state.activeRoute) return;
-        const coords = state.activeRouteNodes.map(id => {
-            const n = nodeById(id);
-            return n ? n.getLatLng() : null;
-        }).filter(Boolean);
-        if (coords.length < 2) return;
-        const bounds = L.latLngBounds(coords);
-        const h = sheetHeightPx();
-        map.fitBounds(bounds, {
-            paddingTopLeft: [40, 60],
-            paddingBottomRight: [40, h + 20],
-            maxZoom: 20,
-            animate: true,
-            duration: 0.6
+    function renderPreviewFloors() {
+        const floors = state.activeRoute ? Layer.routeFloors(state.activeRoute) : [];
+        UI.renderFloorStrip(document.getElementById('preview-floors'), floors, state.currentFloor, null, floor => {
+            showFloor(floor);
+            renderPreviewFloors();
+            frame('route-floor');
         });
     }
 
     // ----------------------------------------------------------------
-    // ECRAN "GUIDE" : GUIDAGE
+    // GUIDAGE
     // ----------------------------------------------------------------
     function startGuide() {
         if (!state.groupedSteps || state.groupedSteps.length === 0) return;
@@ -420,31 +480,59 @@ document.addEventListener('DOMContentLoaded', () => {
         renderCurrentStep();
     }
 
+    function updateViewingNote() {
+        const step = state.groupedSteps[state.stepIndex];
+        const floor = stepFloor(step);
+        if (state.screen === 'guide' && floor && floor !== state.currentFloor) {
+            UI.setViewingNote(`Tu consultes le niveau ${state.currentFloor}. L'étape en cours est au niveau ${floor}.`);
+        } else {
+            UI.setViewingNote(null);
+        }
+    }
+
+    function renderGuideFloors() {
+        const floors = state.activeRoute ? Layer.routeFloors(state.activeRoute) : [];
+        const floor = stepFloor(state.groupedSteps[state.stepIndex]);
+        UI.renderFloorStrip(document.getElementById('guide-floors'), floors, state.currentFloor, floor, picked => {
+            showFloor(picked);
+            renderGuideFloors();
+            frame('route-floor');
+        });
+    }
+
     function renderCurrentStep() {
         const step = state.groupedSteps[state.stepIndex];
         if (!step) return;
-        const floor = step.fromFloor || (dataOf(step.node) || {}).floor;
-        if (floor !== undefined && floor !== null) changeFloor(floor);
-        if (step.node) {
-            flyToLatLng(step.node.getLatLng(), { zoom: 20, sheetHeight: sheetHeightFor('mid') });
+        const floor = stepFloor(step);
+        if (floor !== null) {
+            setFloor(floor);
+            UI.updateFloorChip(floor);
         }
+        setBuilding(buildingOfNode(CONFIG.PLANS, step.node ? step.node.userData : null));
 
         UI.renderGuide(step, state.stepIndex, state.groupedSteps.length, {
             onPrev: prevStep,
             onNext: nextStep,
             onOverview: () => {
                 sheet.setLevel('peek');
-                fitRouteBounds();
+                frame('route-all');
             },
-            onLost: lostHere,
-            onArrived: () => openArrived(),
+            onLost: openLost,
+            onArrived: openArrived,
             onFloorAck: () => {
-                if (step.toFloor !== undefined && step.toFloor !== null) changeFloor(step.toFloor);
+                if (step.toFloor !== undefined && step.toFloor !== null) {
+                    setFloor(step.toFloor);
+                    UI.updateFloorChip(String(step.toFloor));
+                }
                 nextStep();
             },
             floorAckLabel: step.toFloor !== undefined && step.toFloor !== null ? `Je suis au niveau ${step.toFloor}` : null
         });
+        renderGuideFloors();
+        redraw();
+        updateViewingNote();
         persistCurrent();
+        frame('step');
     }
 
     function nextStep() {
@@ -454,6 +542,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // Reculer fait reculer la progression visible : les segments redeviennent "restants"
     function prevStep() {
         if (state.stepIndex > 0) {
             state.stepIndex--;
@@ -461,45 +550,102 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function lostHere() {
-        // Garde destination et preference, on remonte au choix du depart
-        state.startNode = null;
-        state.activeRoute = null;
-        state.activeRouteNodes = [];
-        state.activeRoutePaths = [];
-        filterMapElements();
-        openOrigin();
+    // ----------------------------------------------------------------
+    // "JE ME SUIS PERDU" : recentrage sur le dernier repère confirmé, rien n'est perdu
+    // ----------------------------------------------------------------
+    function openLost() {
+        if (!state.activeRoute) return;
+        const info = describeLostState({
+            routeNodeIds: state.activeRoute.nodes,
+            confirmedNodeIndex: getConfirmedNodeIndex(state.groupedSteps, state.stepIndex),
+            stepIndex: state.stepIndex,
+            destinationId: state.endNode.userData.id,
+            noStairs: state.noStairs
+        });
+        lostNode = nodeById(info.landmarkNodeId);
+        const data = dataOf(lostNode);
+        setFloor(data.floor);
+        UI.updateFloorChip(String(data.floor));
+        setBuilding(buildingOfNode(CONFIG.PLANS, data));
+        UI.renderLost(
+            { name: data.name || 'Point du trajet sans nom', floor: data.floor, isStart: info.isStart },
+            { onResume: resumeGuide, onChangeOrigin: () => openOrigin('lost') }
+        );
+        goTo('lost');
+        frame('lost');
+    }
+
+    function resumeGuide() {
+        lostNode = null;
+        goTo('guide');
+        renderCurrentStep();
     }
 
     // ----------------------------------------------------------------
-    // ECRAN "ARRIVED" : ARRIVEE
+    // ARRIVÉE ET FIN DE TRAJET
     // ----------------------------------------------------------------
     function openArrived() {
-        UI.renderArrived(dataOf(state.endNode), {
-            onEnd: () => endTrip()
-        });
+        UI.renderArrived(dataOf(state.endNode), { onEnd: endTrip });
         goTo('arrived');
     }
 
     function endTrip() {
-        state.startNode = null;
-        state.endNode = null;
-        state.targetNode = null;
-        state.activeRoute = null;
-        state.activeRouteNodes = [];
-        state.activeRoutePaths = [];
-        state.groupedSteps = [];
-        state.stepIndex = 0;
-        filterMapElements();
         clearSession();
-        searchInput.value = '';
-        renderHomeResults('');
-        goTo('home');
+        showHome({ restore: false });
+        if (window.ouqacPwa && window.ouqacPwa.pendingUpdate) window.ouqacPwa.applyUpdate();
     }
 
     // ----------------------------------------------------------------
-    // BANNIERE DE REPRISE
+    // RETOUR
     // ----------------------------------------------------------------
+    function goBack() {
+        const target = getBackTarget(state.screen, state.originMode);
+        if (target === 'home') {
+            showHome();
+        } else if (target === 'place') {
+            // On quitte l'aperçu ou le choix du départ : le trajet calculé est abandonné
+            state.startNode = null;
+            clearRoute();
+            showPlace(state.targetNode || state.endNode);
+        } else if (target === 'preview') {
+            openPreview();
+        } else if (target === 'lost') {
+            openLost();
+        } else if (target === 'guide') {
+            resumeGuide();
+        }
+    }
+
+    // ----------------------------------------------------------------
+    // REPRISE
+    // ----------------------------------------------------------------
+    function restoreSession(session) {
+        const end = nodeById(session.destinationId);
+        if (!end) return false;
+        state.endNode = end;
+        state.targetNode = end;
+        state.noStairs = !!session.noStairs;
+        const start = nodeById(session.originId);
+        state.startNode = start;
+        if (start && session.screen === 'guide') {
+            const route = computeRoute();
+            if (route) {
+                setRoute(route);
+                state.stepIndex = Math.min(Math.max(session.stepIndex || 0, 0), state.groupedSteps.length - 1);
+                goTo('guide');
+                renderCurrentStep();
+                return true;
+            }
+        }
+        if (start && session.screen === 'preview') {
+            openPreview();
+            return true;
+        }
+        state.startNode = null;
+        showPlace(end);
+        return true;
+    }
+
     function offerResume(session) {
         const end = nodeById(session.destinationId);
         if (!end) return false;
@@ -507,31 +653,7 @@ document.addEventListener('DOMContentLoaded', () => {
             text: `Vers ${end.userData.name}`,
             onResume: () => {
                 UI.hideResumeBanner();
-                state.endNode = end;
-                state.targetNode = end;
-                state.noStairs = !!session.noStairs;
-                const start = nodeById(session.originId);
-                if (start && session.screen === 'guide') {
-                    state.startNode = start;
-                    const route = computeRoute();
-                    if (route) {
-                        state.activeRoute = route;
-                        state.activeRouteNodes = route.nodes;
-                        state.activeRoutePaths = route.paths;
-                        state.groupedSteps = groupSteps(RouteCtrl.generateItinerarySteps(route));
-                        state.stepIndex = Math.min(session.stepIndex || 0, state.groupedSteps.length - 1);
-                        filterMapElements();
-                        goTo('guide');
-                        renderCurrentStep();
-                        return;
-                    }
-                }
-                if (start && session.screen === 'preview') {
-                    state.startNode = start;
-                    openPreview();
-                    return;
-                }
-                openPlace(end);
+                restoreSession(session);
             },
             onEnd: () => {
                 UI.hideResumeBanner();
@@ -542,90 +664,96 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ----------------------------------------------------------------
-    // CHARGEMENT INITIAL + REPRISE
+    // CHARGEMENT INITIAL
     // ----------------------------------------------------------------
     graphLoaded.then(() => {
-        bindMarkerClicks();
+        const initial = buildingAtPoint(CONFIG.PLANS, map.getCenter()) || nearestBuilding(CONFIG.PLANS, map.getCenter()) || CONFIG.BUILDINGS[0].id;
+        state.currentBuilding = initial;
+        refreshBuildingUi();
         renderHomeResults('');
 
-        // Liens directs ?depuis= / ?vers=
         const link = parseDestinationParams(window.location.search);
-        const nodesData = state.nodes.map(dataOf);
+        const data = nodesData();
         const missing = [];
-        let hasFrom = false;
-        let hasTo = false;
+        let from = null;
+        let to = null;
         if (link.depuis) {
-            const d = findNodeByName(nodesData, link.depuis);
-            const node = d && nodeById(d.id);
-            if (node) { state.startNode = node; hasFrom = true; }
-            else missing.push(link.depuis);
+            const d = findNodeByName(data, link.depuis);
+            from = d && nodeById(d.id);
+            if (!from) missing.push(link.depuis);
         }
         if (link.vers) {
-            const d = findNodeByName(nodesData, link.vers);
-            const node = d && nodeById(d.id);
-            if (node) { state.endNode = node; state.targetNode = node; hasTo = true; }
-            else missing.push(link.vers);
+            const d = findNodeByName(data, link.vers);
+            to = d && nodeById(d.id);
+            if (!to) missing.push(link.vers);
         }
         if (missing.length > 0) UI.showMessage(`Lieu introuvable : ${missing.join(', ')}`);
 
-        if (hasFrom && hasTo) {
+        if (from && to) {
+            state.startNode = from;
+            state.endNode = to;
+            state.targetNode = to;
             openPreview();
-        } else if (hasTo) {
-            openPlace(state.endNode);
+        } else if (to) {
+            showPlace(to);
         } else {
-            // Reprise depuis la derniere session (si pas de lien direct)
             const session = loadSession();
-            if (session && session.destinationId && !offerResume(session)) {
-                clearSession();
+            let sameTab = false;
+            try {
+                sameTab = window.sessionStorage.getItem(TAB_FLAG) === '1';
+            } catch { /* stockage de session indisponible : on propose la reprise */ }
+            if (session && session.destinationId) {
+                const auto = shouldAutoResume({ hasSavedTrip: true, sameBrowserSession: sameTab });
+                if (auto) {
+                    if (!restoreSession(session)) clearSession();
+                } else if (!offerResume(session)) {
+                    clearSession();
+                }
             }
         }
-
-        updateBuildingPill();
+        try {
+            window.sessionStorage.setItem(TAB_FLAG, '1');
+        } catch { /* ignoré */ }
+        syncBuilding();
     });
 
     // ----------------------------------------------------------------
-    // SERVICE WORKER : BANNIERE "DISPONIBLE HORS LIGNE"
+    // SERVICE WORKER : PRÉPARATION HORS LIGNE ET MISES À JOUR
     // ----------------------------------------------------------------
-    let caching = true;
-    if ('serviceWorker' in navigator) {
-        UI.setOfflineStatus({ mode: 'loading', text: 'Préparation hors ligne…' });
-    }
-    window.addEventListener('ouqac:sw-unavailable', () => {
-        caching = false;
-        UI.setOfflineStatus({ mode: 'hidden' });
-    });
+    if ('serviceWorker' in navigator) UI.setOfflineStatus({ mode: 'loading', text: 'Préparation hors ligne…' });
 
-    window.addEventListener('ouqac:cache-progress', (e) => {
-        const d = e.detail || {};
+    window.addEventListener('ouqac:sw-unavailable', () => UI.setOfflineStatus({ mode: 'hidden' }));
+    window.addEventListener('ouqac:cache-progress', event => {
+        const d = event.detail || {};
         if (!d.total) return;
-        const pct = Math.round((d.loaded / d.total) * 100);
-        UI.setOfflineStatus({ mode: 'loading', text: `Préparation hors ligne… ${pct}%` });
+        UI.setOfflineStatus({ mode: 'loading', text: `Préparation hors ligne… ${Math.round((d.loaded / d.total) * 100)} %` });
     });
     window.addEventListener('ouqac:cache-ready', () => {
-        caching = false;
         UI.setOfflineStatus({ mode: 'ready', text: 'Disponible hors ligne' });
-        setTimeout(() => UI.setOfflineStatus({ mode: 'hidden' }), 4000);
+        setTimeout(() => {
+            if (!window.ouqacPwa || !window.ouqacPwa.pendingUpdate) UI.setOfflineStatus({ mode: 'hidden' });
+        }, 4000);
     });
-    window.addEventListener('ouqac:cache-error', () => {
-        caching = false;
+    window.addEventListener('ouqac:cache-error', event => {
+        const missing = event.detail && event.detail.missing ? event.detail.missing.length : 0;
         UI.setOfflineStatus({
             mode: 'error',
-            text: 'Préparation hors ligne incomplète',
+            text: missing ? `Préparation hors ligne incomplète (${missing} fichier${missing > 1 ? 's' : ''})` : 'Préparation hors ligne incomplète',
             actionLabel: 'Réessayer',
             onAction: () => {
                 UI.setOfflineStatus({ mode: 'loading', text: 'Nouvelle tentative…' });
-                if (window.__ouqacSW && window.__ouqacSW.active) {
-                    window.__ouqacSW.active.postMessage({ type: 'retry-precache' });
-                }
+                if (window.ouqacPwa) window.ouqacPwa.retry();
             }
         });
     });
-
-    // Si le SW est deja controleur sans message (recharge), on l'annonce
-    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-        // Pas de certitude que le precache soit complet ; on tente une maj passive apres 4s
-        setTimeout(() => {
-            if (caching) UI.setOfflineStatus({ mode: 'hidden' });
-        }, 4000);
-    }
+    window.addEventListener('ouqac:update-ready', () => {
+        const guiding = state.screen === 'guide' || state.screen === 'lost';
+        // Pas de rechargement en plein guidage : la mise à jour attend la fin du trajet
+        UI.setOfflineStatus({
+            mode: 'ready',
+            text: guiding ? 'Mise à jour prête, appliquée à la fin du trajet' : 'Mise à jour disponible',
+            actionLabel: guiding ? '' : 'Mettre à jour',
+            onAction: guiding ? null : () => window.ouqacPwa.applyUpdate()
+        });
+    });
 });

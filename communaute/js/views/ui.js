@@ -8,6 +8,8 @@
 
 import { CONFIG } from '../config.js';
 import { iconForStep } from '../stepGrouper.js';
+import { SCREENS } from '../flow.js';
+import { landmarkGroup, landmarkGroupLabel } from '../../../shared/js/places.js';
 
 // ===================================
 // INDICATEURS ET MESSAGES
@@ -59,13 +61,13 @@ export function showToast(text, type = 'info') {
 // ÉCRANS (bascule entre les .screen)
 // ===================================
 
-const SCREENS = ['home', 'place', 'origin', 'preview', 'guide', 'arrived'];
-
 export function showScreen(name) {
     if (!SCREENS.includes(name)) return;
-    document.querySelectorAll('.screen').forEach(el => {
+    document.querySelectorAll('.screen[data-screen]').forEach(el => {
         el.hidden = el.getAttribute('data-screen') !== name;
     });
+    const sheet = document.getElementById('sheet');
+    if (sheet) sheet.dataset.screen = name;
 }
 
 // ===================================
@@ -98,59 +100,89 @@ export function setOfflineStatus({ mode, text, actionLabel = '', onAction = null
 }
 
 // ===================================
-// SÉLECTEUR D'ÉTAGES
+// SÉLECTEURS DE PAVILLON ET DE NIVEAU
 // ===================================
 
-export function renderFloorMenu(floors, current, onPick) {
+function menuItem(label, { active, badge, badgeClass = '', onClick }) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'menu-item' + (active ? ' is-active' : '');
+    btn.setAttribute('role', 'menuitemradio');
+    btn.setAttribute('aria-checked', active ? 'true' : 'false');
+    const text = document.createElement('span');
+    text.textContent = label;
+    btn.appendChild(text);
+    if (badge) {
+        const tag = document.createElement('span');
+        tag.className = `menu-badge ${badgeClass}`;
+        tag.textContent = badge;
+        btn.appendChild(tag);
+    }
+    btn.addEventListener('click', onClick);
+    return btn;
+}
+
+// Niveaux du pavillon courant : [{ floor, plan, guidance }]. "Guidage" = le graphe contient des nœuds à ce niveau.
+export function renderFloorMenu(availability, current, onPick) {
     const menu = document.getElementById('floor-menu');
-    const picker = document.getElementById('btn-floor-picker');
     menu.innerHTML = '';
     document.getElementById('floor-current').textContent = current;
-
-    // Ordre descendant (comme un ascenseur réel)
-    const sorted = [...floors].sort((a, b) => Number(b) - Number(a));
-    sorted.forEach(floor => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'floor-item' + (String(floor) === String(current) ? ' is-active' : '');
-        btn.setAttribute('role', 'menuitemradio');
-        btn.setAttribute('aria-checked', String(floor) === String(current) ? 'true' : 'false');
-        btn.innerHTML = `<span>Niveau ${floor}</span><span class="dot" aria-hidden="true"></span>`;
-        btn.addEventListener('click', () => {
-            onPick(floor);
-            menu.hidden = true;
-            picker.setAttribute('aria-expanded', 'false');
-        });
-        menu.appendChild(btn);
+    [...availability].sort((a, b) => Number(b.floor) - Number(a.floor)).forEach(item => {
+        menu.appendChild(menuItem(`Niveau ${item.floor}`, {
+            active: String(item.floor) === String(current),
+            badge: item.guidance ? 'Guidage' : 'Plan seul',
+            badgeClass: item.guidance ? 'is-guided' : '',
+            onClick: () => { toggleMenu('floor', false); onPick(item.floor); }
+        }));
     });
 }
 
-export function toggleFloorMenu(visible) {
-    const menu = document.getElementById('floor-menu');
-    const picker = document.getElementById('btn-floor-picker');
-    const willShow = visible === undefined ? menu.hidden : visible;
-    menu.hidden = !willShow;
-    picker.setAttribute('aria-expanded', willShow ? 'true' : 'false');
+export function renderBuildingMenu(buildings, currentId, onPick) {
+    const menu = document.getElementById('building-menu');
+    menu.innerHTML = '';
+    const current = buildings.find(b => b.id === currentId);
+    document.getElementById('building-name').textContent = current ? current.name : 'Pavillon';
+    buildings.forEach(building => {
+        menu.appendChild(menuItem(building.name, {
+            active: building.id === currentId,
+            badge: `${building.floors.length} niv.`,
+            onClick: () => { toggleMenu('building', false); onPick(building.id); }
+        }));
+    });
+}
+
+export function toggleMenu(which, visible) {
+    ['building', 'floor'].forEach(name => {
+        const menu = document.getElementById(`${name}-menu`);
+        const button = document.getElementById(`btn-${name}-picker`);
+        const show = name === which ? (visible === undefined ? menu.hidden : visible) : false;
+        menu.hidden = !show;
+        button.setAttribute('aria-expanded', show ? 'true' : 'false');
+    });
 }
 
 export function updateFloorChip(floor) {
     document.getElementById('floor-current').textContent = floor;
-    document.querySelectorAll('.floor-item').forEach(el => {
-        const isActive = el.textContent.includes(`Niveau ${floor}`);
-        el.classList.toggle('is-active', isActive);
-        el.setAttribute('aria-checked', isActive ? 'true' : 'false');
+    document.querySelectorAll('#floor-menu .menu-item').forEach(el => {
+        const active = el.firstChild.textContent === `Niveau ${floor}`;
+        el.classList.toggle('is-active', active);
+        el.setAttribute('aria-checked', active ? 'true' : 'false');
     });
 }
 
-export function updateBuildingPill(building) {
-    const pill = document.getElementById('building-pill');
-    const name = document.getElementById('building-name');
-    if (building && building.name) {
-        pill.hidden = false;
-        name.textContent = building.name;
-    } else {
-        pill.hidden = true;
-    }
+// Niveaux d'un trajet : consulter un niveau ne fait pas avancer le guidage
+export function renderFloorStrip(container, floors, viewedFloor, stepFloor, onPick) {
+    container.innerHTML = '';
+    container.hidden = floors.length < 2;
+    floors.forEach(floor => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'floor-btn' + (stepFloor !== null && String(floor) === String(stepFloor) ? ' is-step' : '');
+        btn.setAttribute('aria-pressed', String(floor) === String(viewedFloor) ? 'true' : 'false');
+        btn.textContent = `Niveau ${floor}`;
+        btn.addEventListener('click', () => onPick(floor));
+        container.appendChild(btn);
+    });
 }
 
 // ===================================
@@ -175,6 +207,37 @@ export function renderResults(container, nodesData, { onPick, emptyHint = null }
     });
 }
 
+// Recherche vide : lieux courants (ou, à défaut, repères nommés du graphe). Jamais "Aucun résultat".
+export function renderSuggestions(container, suggestion, onPick) {
+    container.innerHTML = '';
+    const { source, places } = suggestion;
+    if (places.length === 0) {
+        const note = document.createElement('p');
+        note.className = 'results-empty';
+        note.textContent = 'Tape un numéro de salle (par exemple V2-1450) ou un mot-clé.';
+        container.appendChild(note);
+        return;
+    }
+    const title = document.createElement('h3');
+    title.className = 'results-title';
+    title.textContent = 'Lieux courants';
+    container.appendChild(title);
+    let lastGroup = null;
+    places.forEach(data => {
+        if (source === 'landmarks') {
+            const group = landmarkGroup(data);
+            if (group !== lastGroup) {
+                const sub = document.createElement('h4');
+                sub.className = 'results-title is-sub';
+                sub.textContent = landmarkGroupLabel(group);
+                container.appendChild(sub);
+                lastGroup = group;
+            }
+        }
+        container.appendChild(renderResultItem(data, onPick));
+    });
+}
+
 function renderResultItem(data, onPick) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -188,7 +251,8 @@ function renderResultItem(data, onPick) {
     else if (data.featured) { iconClass = 'fa-star'; iconWrap.classList.add('is-featured'); }
     else if (data.type === 'ascenseur') iconClass = 'fa-elevator';
     else if (data.type === 'escalier') iconClass = 'fa-stairs';
-    else if (/sortie/i.test(data.name || '')) { iconClass = 'fa-door-open'; iconWrap.classList.add('is-entrance'); }
+    else if (landmarkGroup(data) === 'entrees') { iconClass = 'fa-door-open'; iconWrap.classList.add('is-entrance'); }
+    else if (landmarkGroup(data) === 'passerelles') { iconClass = 'fa-bridge'; iconWrap.classList.add('is-entrance'); }
     iconWrap.innerHTML = `<i class="fa-solid ${iconClass}" aria-hidden="true"></i>`;
 
     const body = document.createElement('span');
@@ -275,57 +339,60 @@ export function renderPlaceCard(node, { onClose, onGo }) {
 // APERÇU DE L'ITINÉRAIRE
 // ===================================
 
-export function renderPreview({ origin, destination, groupedSteps, warning, noStairs }, { onBack, onStart, onToggleNoStairs }) {
+/**
+ * mode : 'ok' (trajet calculé), 'noroute' (aucun chemin), 'same' (départ = destination).
+ * Les actions de pied de fiche suivent le mode : démarrer seulement si le trajet existe.
+ */
+export function renderPreview({ origin, destination, groupedSteps, warning, noStairs, mode }, handlers) {
     document.getElementById('preview-from').textContent = origin ? origin.name : '—';
     document.getElementById('preview-to').textContent = destination ? destination.name : '—';
 
     const stats = document.getElementById('preview-stats');
     stats.innerHTML = '';
     if (groupedSteps && groupedSteps.length) {
-        const rooms = groupedSteps.filter(s => s.kind === 'walk').length + 1;
         const floors = new Set(groupedSteps.map(s => s.toFloor || (s.node && s.node.userData ? s.node.userData.floor : null)).filter(Boolean));
         stats.appendChild(chip('fa-shoe-prints', `${groupedSteps.length} étapes`));
-        if (floors.size > 1) {
-            stats.appendChild(chip('fa-layer-group', `${floors.size} niveaux`));
-        }
-        const hasElevator = groupedSteps.some(s => s.kind === 'elevator');
-        const hasStairs = groupedSteps.some(s => s.kind === 'stairs');
-        if (hasStairs) stats.appendChild(chip('fa-stairs', 'Escaliers'));
-        else if (hasElevator) stats.appendChild(chip('fa-elevator', 'Ascenseur'));
-        void rooms;
+        if (floors.size > 1) stats.appendChild(chip('fa-layer-group', `${floors.size} niveaux`));
+        if (groupedSteps.some(s => s.kind === 'stairs')) stats.appendChild(chip('fa-stairs', 'Escaliers'));
+        else if (groupedSteps.some(s => s.kind === 'elevator')) stats.appendChild(chip('fa-elevator', 'Ascenseur'));
     }
 
     const toggle = document.getElementById('pref-no-stairs');
     toggle.checked = !!noStairs;
-    toggle.onchange = () => onToggleNoStairs(toggle.checked);
+    toggle.onchange = () => handlers.onToggleNoStairs(toggle.checked);
 
     const stepsBox = document.getElementById('preview-steps');
     stepsBox.innerHTML = '';
-    if (groupedSteps) {
-        groupedSteps.forEach((step, i) => {
-            const row = document.createElement('div');
-            row.className = 'preview-step';
-            row.innerHTML = `
-                <span class="step-num">${i + 1}</span>
-                <span>${step.detail || step.title}</span>
-            `;
-            stepsBox.appendChild(row);
-        });
-    }
+    (groupedSteps || []).forEach((step, i) => {
+        const row = document.createElement('div');
+        row.className = 'preview-step';
+        const num = document.createElement('span');
+        num.className = 'step-num';
+        num.textContent = String(i + 1);
+        const text = document.createElement('span');
+        text.textContent = step.detail || step.title;
+        row.appendChild(num);
+        row.appendChild(text);
+        stepsBox.appendChild(row);
+    });
 
     const err = document.getElementById('preview-error');
-    const btnStart = document.getElementById('btn-start');
-    if (warning) {
-        err.hidden = false;
-        err.innerHTML = warning;
-        btnStart.disabled = true;
-    } else {
-        err.hidden = true;
-        btnStart.disabled = false;
-    }
+    err.hidden = !warning;
+    err.innerHTML = warning || '';
 
-    document.getElementById('preview-back').onclick = onBack;
-    btnStart.onclick = onStart;
+    const btnStart = document.getElementById('btn-start');
+    const btnOrigin = document.getElementById('btn-change-origin');
+    const btnDest = document.getElementById('btn-change-destination');
+    btnStart.hidden = mode !== 'ok';
+    btnDest.hidden = mode === 'ok';
+    // Départ impossible ou identique : changer le départ devient l'action principale
+    btnOrigin.classList.toggle('btn-primary', mode !== 'ok');
+    btnOrigin.classList.toggle('btn-ghost', mode === 'ok');
+
+    document.getElementById('preview-back').onclick = handlers.onBack;
+    btnStart.onclick = handlers.onStart;
+    btnOrigin.onclick = handlers.onChangeOrigin;
+    btnDest.onclick = handlers.onChangeDestination;
 }
 
 function chip(iconClass, label) {
@@ -344,8 +411,7 @@ export function renderGuide(step, index, total, { onPrev, onNext, onOverview, on
     document.getElementById('guide-progress').textContent = `Étape ${index + 1} sur ${total}`;
     document.getElementById('guide-title').textContent = step.title;
     document.getElementById('guide-detail').textContent = step.detail || '';
-    const iconEl = document.getElementById('guide-icon');
-    iconEl.innerHTML = `<i class="fa-solid ${iconForStep(step)}" aria-hidden="true"></i>`;
+    document.getElementById('guide-icon').innerHTML = `<i class="fa-solid ${iconForStep(step)}" aria-hidden="true"></i>`;
 
     const btnPrev = document.getElementById('btn-prev');
     const btnNext = document.getElementById('btn-next');
@@ -370,6 +436,24 @@ export function renderGuide(step, index, total, { onPrev, onNext, onOverview, on
     } else {
         ctx.hidden = true;
     }
+}
+
+// Note affichée quand on consulte un autre niveau que celui de l'étape
+export function setViewingNote(text) {
+    const note = document.getElementById('viewing-note');
+    note.hidden = !text;
+    note.textContent = text || '';
+}
+
+// ===================================
+// "JE ME SUIS PERDU"
+// ===================================
+
+export function renderLost({ name, floor, isStart }, { onResume, onChangeOrigin }) {
+    document.getElementById('lost-name').textContent = name || '—';
+    document.getElementById('lost-floor').textContent = `Niveau ${floor}${isStart ? ' · ton point de départ' : ''}`;
+    document.getElementById('btn-lost-resume').onclick = onResume;
+    document.getElementById('btn-lost-origin').onclick = onChangeOrigin;
 }
 
 // ===================================

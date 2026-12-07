@@ -19,6 +19,10 @@
  *  - rawFromIndex / rawToIndex : plage d'étapes brutes couvertes
  *  - node : le nœud où placer le marqueur
  *  - pathIndex : index du premier chemin couvert
+ *  - pathStart / pathEnd : segments RÉELS de l'itinéraire couverts, [pathStart, pathEnd).
+ *    Le segment i relie route.nodes[i] à route.nodes[i + 1]. Un virage ou le
+ *    départ couvrent 0 segment ; la consigne de marche suivante couvre le couloir.
+ *    La progression (progress.js) s'appuie sur ces bornes.
  **/
 
 const RE_TURN_LEFT = /tourner à gauche/i;
@@ -42,7 +46,7 @@ function extractFloor(text, fallback) {
     return fallback;
 }
 
-export function groupSteps(rawSteps) {
+export function groupSteps(rawSteps, pathCount = null) {
     if (!Array.isArray(rawSteps) || rawSteps.length === 0) return [];
 
     const grouped = [];
@@ -115,6 +119,15 @@ export function groupSteps(rawSteps) {
             flushWalk();
             const fromFloor = step.node && step.node.userData ? String(step.node.userData.floor) : null;
             const toFloor = extractFloor(text, fromFloor);
+            // Escaliers enchaînés sans marche entre deux : une seule consigne
+            const lastStairs = grouped[grouped.length - 1];
+            if (lastStairs && lastStairs.kind === 'stairs' && lastStairs.toFloor !== null) {
+                lastStairs.toFloor = toFloor;
+                lastStairs.title = `Niveau ${toFloor}`;
+                lastStairs.detail = `Prendre les escaliers jusqu'au niveau ${toFloor}`;
+                lastStairs.rawToIndex = i;
+                continue;
+            }
             grouped.push({
                 kind: 'stairs',
                 title: `Niveau ${toFloor}`,
@@ -186,7 +199,22 @@ export function groupSteps(rawSteps) {
     }
 
     flushWalk();
+    assignPathRanges(grouped, rawSteps, pathCount);
     return grouped;
+}
+
+// Chaque consigne commence au premier segment de sa première étape brute et
+// finit où commence la suivante. L'arrivée est placée après le dernier segment.
+function assignPathRanges(grouped, rawSteps, pathCount) {
+    const inferredCount = rawSteps.reduce((max, step) => Math.max(max, (step.pathIndex ?? 0) + 1), 0);
+    const total = Number.isInteger(pathCount) ? pathCount : inferredCount;
+    grouped.forEach(step => {
+        step.pathStart = step.kind === 'arrive' ? total : Math.min(rawSteps[step.rawFromIndex].pathIndex ?? 0, total);
+    });
+    grouped.forEach((step, index) => {
+        const next = grouped[index + 1];
+        step.pathEnd = next ? Math.max(next.pathStart, step.pathStart) : Math.max(total, step.pathStart);
+    });
 }
 
 /**

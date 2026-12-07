@@ -18,10 +18,12 @@
  * ====================================================================
  */
 
+// bounds : limites de déplacement ; null = carte libre (vue publique : la fiche basse
+// masque le bas de la carte, une limite empêchait de dégager une salle vers le haut)
 export function createMapInstance(opts, bounds, coords) {
     const map = L.map('map', {
         ...opts,
-        maxBounds: bounds
+        ...(bounds ? { maxBounds: bounds } : {})
     }).setView(coords, 17);
 
     // Fond de carte OSM commun

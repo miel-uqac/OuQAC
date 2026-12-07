@@ -11,7 +11,9 @@
   "scripts": {
     "start": "python3 -m http.server 8000",
     "test": "node --test tests/*.test.js",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "precache": "node scripts/gen-precache.mjs",
+    "precache:check": "node scripts/gen-precache.mjs --check"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

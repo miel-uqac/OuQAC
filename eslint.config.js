@@ -38,6 +38,10 @@ export default [
         languageOptions: { sourceType: 'script' }
     },
     {
+        files: ['communaute/precache.js'],
+        languageOptions: { sourceType: 'script', globals: { ...globals.serviceworker } }
+    },
+    {
         files: ['communaute/sw.js'],
         languageOptions: {
             sourceType: 'script',
@@ -55,9 +59,9 @@ export default [
         }
     },
 
-    // Ce fichier lui-même s'exécute sous Node
+    // Outils et configuration exécutés sous Node
     {
-        files: ['eslint.config.js'],
+        files: ['eslint.config.js', 'scripts/**/*.mjs'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node } }
     }
 ];

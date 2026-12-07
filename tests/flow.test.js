@@ -1,0 +1,57 @@
+/**
+ * ====================================================================
+ * APPLICATION : OùQAC - Tests
+ * FICHIER : flow.test.js
+ * RÔLE : Toucher sur la carte, Retour, "Je me suis perdu"
+ * ====================================================================
+ * LANCEMENT : node --test tests/flow.test.js
+ **/
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    getMapTapAction, getBackTarget, describeLostState, applyNewOrigin, shouldAutoResume
+} from '../communaute/js/flow.js';
+
+test('toucher une salle : fiche en exploration, départ à l\'étape d\'origine, ignoré en guidage', () => {
+    assert.equal(getMapTapAction('home'), 'open-place');
+    assert.equal(getMapTapAction('place'), 'open-place');
+    assert.equal(getMapTapAction('origin'), 'choose-origin');
+    ['preview', 'guide', 'lost', 'arrived'].forEach(s => assert.equal(getMapTapAction(s), 'ignore'));
+});
+
+test('choisir le départ sur la carte ne remplace pas la destination', () => {
+    const session = { originId: null, destinationId: 'V2-1450', noStairs: true, stepIndex: 3 };
+    const next = applyNewOrigin(session, 'P2-1');
+    assert.equal(next.originId, 'P2-1');
+    assert.equal(next.destinationId, 'V2-1450');
+    assert.equal(next.noStairs, true);
+    assert.equal(next.stepIndex, 0);
+});
+
+test('Retour : aperçu vers fiche, changement de départ vers aperçu, perdu vers guidage', () => {
+    assert.equal(getBackTarget('preview'), 'place');
+    assert.equal(getBackTarget('origin', 'change'), 'preview');
+    assert.equal(getBackTarget('origin', 'new'), 'place');
+    assert.equal(getBackTarget('origin', 'lost'), 'lost');
+    assert.equal(getBackTarget('lost'), 'guide');
+    assert.equal(getBackTarget('place'), 'home');
+});
+
+test('"Je me suis perdu" garde le trajet et pointe le dernier repère confirmé', () => {
+    const state = describeLostState({
+        routeNodeIds: ['a', 'b', 'c', 'd'], confirmedNodeIndex: 2, stepIndex: 4, destinationId: 'd', noStairs: true
+    });
+    assert.equal(state.landmarkNodeId, 'c');
+    assert.equal(state.isStart, false);
+    assert.deepEqual(state.keep, { routeNodeIds: ['a', 'b', 'c', 'd'], stepIndex: 4, destinationId: 'd', noStairs: true });
+    const start = describeLostState({ routeNodeIds: ['a', 'b'], confirmedNodeIndex: 0, stepIndex: 0, destinationId: 'b', noStairs: false });
+    assert.equal(start.isStart, true);
+    assert.equal(start.landmarkNodeId, 'a');
+});
+
+test('reprise automatique seulement dans la même session du navigateur', () => {
+    assert.equal(shouldAutoResume({ hasSavedTrip: true, sameBrowserSession: true }), true);
+    assert.equal(shouldAutoResume({ hasSavedTrip: true, sameBrowserSession: false }), false);
+    assert.equal(shouldAutoResume({ hasSavedTrip: false, sameBrowserSession: true }), false);
+});

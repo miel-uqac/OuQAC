@@ -124,3 +124,28 @@ test('isSearchable refuse les couloirs, escaliers et ascenseurs ordinaires', () 
     }
     assert.equal(isSearchable(null), false);
 });
+
+// ==========================================
+// Lieux courants : repli sur les repères documentés
+// ==========================================
+import { getSuggestedPlaces, landmarkGroup } from '../shared/js/places.js';
+
+test('getSuggestedPlaces utilise les lieux courants s\'il y en a', () => {
+    const nodes = [node('Cafétéria', { featured: true }), node('Sortie rue Racine', { type: 'entree' })];
+    const result = getSuggestedPlaces(nodes);
+    assert.equal(result.source, 'featured');
+    assert.deepEqual(result.places.map(n => n.name), ['Cafétéria']);
+});
+
+test('sans lieu courant, repli sur entrées, passerelles et ascenseurs nommés du graphe', () => {
+    const nodes = [
+        node('P2-1'),
+        node('Passerelle PP-PH', { type: 'couloir' }),
+        node('Sortie rue Racine', { type: 'couloir' }),
+        node('P2-Ascenseur', { type: 'ascenseur' })
+    ];
+    const result = getSuggestedPlaces(nodes);
+    assert.equal(result.source, 'landmarks');
+    assert.deepEqual(result.places.map(n => landmarkGroup(n)), ['entrees', 'passerelles', 'ascenseurs']);
+    assert.equal(getSuggestedPlaces([node('P2-1')]).places.length, 0);
+});
