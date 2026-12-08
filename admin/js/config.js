@@ -25,7 +25,7 @@ export const CONFIG = {
         zoomSnap: 1,
         zoomDelta: 1,
         maxZoom: 22,
-        minZoom: 18,
+        minZoom: 16, // 16 = vue d'ensemble du campus possible
         maxBoundsViscosity: 1.0 
     }
 };

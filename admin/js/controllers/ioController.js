@@ -142,11 +142,12 @@ export function importGraph(event) {
 // D4 : Charge le graphe du dépôt (graph/graph.json) — la donnée de référence,
 // au lieu de démarrer sur le localStorage qui peut écraser la donnée du dépôt.
 export async function loadFromRepo() {
-    const response = await fetch('../graph/graph.json');
+    const response = await fetch('../../../graph/graph.json');
     if (!response.ok) {
         throw new Error(`Erreur HTTP ${response.status} sur graph.json`);
     }
     const data = await response.json();
+    console.log(`${data.nodes.length} noeuds chargés`);
     buildGraphFromData(data);
     saveToLocalStorage(); // on resynchronise le cache local avec le dépôt
     return data.nodes.length;

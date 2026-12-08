@@ -202,7 +202,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('btn-load-repo').onclick = async () => {
         try {
             const count = await IOCtrl.loadFromRepo();
-            alert(`Graphe du dépôt chargé : ${count} nœuds.`);
+            alert(`Graphe du dépôt chargé : ${count} noeuds.`);
         } catch (err) {
             console.error(err);
             alert("Impossible de charger graph.json depuis le dépôt.");
