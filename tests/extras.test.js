@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     haversineMeters, pathLengthMeters, estimateSeconds, formatDuration,
-    addRecent, filterRecents, isOnCampus, MAX_RECENTS, rankNearest, floorGap
+    addRecent, filterRecents, isOnCampus, MAX_RECENTS, rankNearest, floorGap, buildReport
 } from '../communaute/js/extras.js';
 
 test('haversine : 0,001 degré de latitude vaut environ 111 m', () => {
@@ -89,4 +89,16 @@ test('plus proche : candidats sans coordonnées ignorés, liste vide sûre', () 
     assert.deepEqual(rankNearest([{ id: 'x' }, null], ref), []);
     assert.deepEqual(rankNearest(null, ref), []);
     assert.equal(floorGap('R', '2'), 1);
+});
+
+test('signalement : contexte du trajet sans donnée personnelle', () => {
+    const text = buildReport({ version: '1.1.0', origin: 'P2-2', destination: 'P4-4', stepIndex: 5, stepCount: 8, stepTitle: 'Continue tout droit', noStairs: true, floor: '4' });
+    assert.match(text, /Départ : P2-2/);
+    assert.match(text, /Destination : P4-4/);
+    assert.match(text, /Option sans escalier : oui/);
+    assert.match(text, /Étape : 6 sur 8 \(Continue tout droit\)/);
+    assert.match(text, /Niveau affiché : 4/);
+    const empty = buildReport({});
+    assert.match(empty, /Départ : non choisi/);
+    assert.doesNotMatch(empty, /Étape :/);
 });

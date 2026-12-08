@@ -107,3 +107,18 @@ export function rankNearest(candidates, ref) {
         }))
         .sort((a, b) => a.gap - b.gap || a.distance - b.distance);
 }
+
+/**
+ * Message de signalement prêt à coller : contexte du trajet, jamais de donnée personnelle
+ * (ni position, ni identifiant d'appareil).
+ */
+export function buildReport({ version, origin, destination, stepIndex, stepCount, stepTitle, noStairs, floor }) {
+    const lines = ['Problème sur un trajet OùQAC', `Version : ${version || 'inconnue'}`];
+    lines.push(`Départ : ${origin || 'non choisi'}`);
+    lines.push(`Destination : ${destination || 'non choisie'}`);
+    lines.push(`Option sans escalier : ${noStairs ? 'oui' : 'non'}`);
+    if (Number.isInteger(stepIndex) && stepCount) lines.push(`Étape : ${stepIndex + 1} sur ${stepCount}${stepTitle ? ` (${stepTitle})` : ''}`);
+    if (floor !== undefined && floor !== null && floor !== '') lines.push(`Niveau affiché : ${floor}`);
+    lines.push('', 'Ce qui ne marche pas :', '');
+    return lines.join('\n');
+}

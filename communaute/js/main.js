@@ -35,7 +35,8 @@ import { getSuggestedPlaces, matchesSearch, isSearchable, isLandmark, landmarkGr
 import { getBuildings, getBuildingFloors, getFloorAvailability, buildingOfNode, buildingAtPoint, nearestBuilding, planPolygon } from '../../shared/js/buildings.js';
 import { parseDestinationParams, findNodeByName } from '../../shared/js/links.js';
 import { loadSession, saveSession, clearSession, loadRecents, saveRecents, loadPrefs, savePrefs } from './persistence.js';
-import { rankNearest, pathLengthMeters, estimateSeconds, formatDuration, addRecent, filterRecents, isOnCampus } from './extras.js';
+import { APP_VERSION } from '../../shared/js/version.js';
+import { buildReport, rankNearest, pathLengthMeters, estimateSeconds, formatDuration, addRecent, filterRecents, isOnCampus } from './extras.js';
 
 const LEVEL_BY_SCREEN = { home: 'peek', place: 'peek', origin: 'mid', preview: 'mid', guide: 'peek', lost: 'mid', arrived: 'peek' };
 const TAB_FLAG = 'ouqac.tab';
@@ -58,6 +59,8 @@ const isOriginCandidate = data => isSearchable(data) || isLandmark(data);
 document.addEventListener('DOMContentLoaded', () => {
     const sheet = new Sheet(document.getElementById('sheet'));
     let bootDone = false;
+    // Préférences d'aide et d'affichage, gardées sur l'appareil seulement
+    const prefs = loadPrefs();
     Layer.mountLayers();
     loadAndBoot();
 
@@ -263,6 +266,98 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     document.getElementById('btn-locate').addEventListener('click', () => locate());
 
+    // Réglages d'affichage : taille du texte, thème, contraste (gardés sur l'appareil)
+    function applyDisplayPrefs() {
+        const root = document.documentElement;
+        root.dataset.text = prefs.textSize || 'normal';
+        root.dataset.theme = prefs.theme || 'auto';
+        root.dataset.contrast = prefs.contrast || 'auto';
+    }
+    applyDisplayPrefs();
+    [['set-text', 'textSize'], ['set-theme', 'theme'], ['set-contrast', 'contrast']].forEach(([id, key]) => {
+        const select = document.getElementById(id);
+        select.value = prefs[key] || (key === 'textSize' ? 'normal' : 'auto');
+        select.addEventListener('change', () => {
+            prefs[key] = select.value;
+            savePrefs(prefs);
+            applyDisplayPrefs();
+            frame('step');
+        });
+    });
+
+    // Signalement : message prêt à coller, copié dans le presse-papiers
+    document.getElementById('btn-report').addEventListener('click', async () => {
+        const step = state.groupedSteps[state.stepIndex];
+        const text = buildReport({
+            version: APP_VERSION,
+            origin: state.startNode ? state.startNode.userData.name : '',
+            destination: state.endNode ? state.endNode.userData.name : '',
+            stepIndex: step ? state.stepIndex : null,
+            stepCount: state.groupedSteps.length,
+            stepTitle: step ? step.title : '',
+            noStairs: state.noStairs,
+            floor: state.currentFloor
+        });
+        let copied;
+        try {
+            await navigator.clipboard.writeText(text);
+            copied = true;
+        } catch {
+            const area = document.createElement('textarea');
+            area.value = text;
+            area.setAttribute('readonly', '');
+            area.style.cssText = 'position:fixed;left:-999px;top:0';
+            document.body.appendChild(area);
+            area.select();
+            try { copied = document.execCommand('copy'); } catch { copied = false; }
+            area.remove();
+        }
+        const note = document.getElementById('report-note');
+        note.textContent = copied
+            ? 'Message copié. Colle-le dans un message à l\'équipe en décrivant le problème.'
+            : 'Copie impossible ici. Note le départ, la destination et l\'étape, et décris le problème à l\'équipe.';
+        UI.announce(note.textContent);
+    });
+
+    // Étape en grand : même contenu et mêmes actions que la fiche, en plein écran
+    const stepBig = document.getElementById('step-big');
+    function syncStepBig() {
+        if (!stepBig.open) return;
+        const step = state.groupedSteps[state.stepIndex];
+        if (!step || state.screen !== 'guide') { stepBig.close(); return; }
+        document.getElementById('step-big-progress').textContent = document.getElementById('guide-progress').textContent;
+        document.getElementById('step-big-title').textContent = step.title;
+        const detail = document.getElementById('step-big-detail');
+        detail.textContent = step.detail || '';
+        detail.hidden = !step.detail;
+        document.getElementById('step-big-icon').innerHTML = document.getElementById('guide-icon').innerHTML;
+        const arrival = !document.getElementById('btn-arrived').hidden;
+        document.getElementById('step-big-next').textContent = arrival ? 'Je suis arrivé(e)' : document.getElementById('next-label').textContent;
+        document.getElementById('step-big-prev').hidden = state.stepIndex <= 0;
+    }
+    document.getElementById('btn-step-big').addEventListener('click', () => {
+        stepBig.showModal();
+        syncStepBig();
+        document.getElementById('step-big-title').focus({ preventScroll: true });
+    });
+    document.getElementById('step-big-close').addEventListener('click', () => stepBig.close());
+    document.getElementById('step-big-next').addEventListener('click', () => {
+        const arrival = !document.getElementById('btn-arrived').hidden;
+        if (arrival) {
+            stepBig.close();
+            document.getElementById('btn-arrived').click();
+        } else {
+            document.getElementById('btn-next').click();
+            syncStepBig();
+        }
+    });
+    document.getElementById('step-big-prev').addEventListener('click', () => {
+        document.getElementById('btn-prev').click();
+        syncStepBig();
+    });
+    stepBig.addEventListener('close', () => document.getElementById('btn-step-big').focus());
+    window.addEventListener('ouqac:step-rendered', syncStepBig);
+
     const helpDialog = document.getElementById('help-dialog');
     document.getElementById('btn-help').addEventListener('click', () => {
         if (typeof helpDialog.showModal === 'function') helpDialog.showModal();
@@ -288,7 +383,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (screen !== 'guide') setRotation(0);
         document.getElementById('btn-follow').hidden = screen !== 'guide';
         // Pendant le guidage, la carte reste dégagée : l'aide revient dès la fin du trajet
-        document.getElementById('btn-help').hidden = screen === 'guide' || screen === 'lost';
+        document.getElementById('btn-help').hidden = screen === 'guide';
         UI.showScreen(screen);
         sheet.setLevel(level || LEVEL_BY_SCREEN[screen]);
         redraw();
@@ -381,7 +476,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Lieux récents et préférences d'aide, gardés sur l'appareil seulement
     let recentIds = loadRecents();
-    const prefs = loadPrefs();
 
     function recentsData() {
         return filterRecents(recentIds, id => Boolean(nodeById(id))).map(id => dataOf(nodeById(id)));
@@ -760,6 +854,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateViewingNote();
         persistCurrent();
         frame('step');
+        window.dispatchEvent(new Event('ouqac:step-rendered'));
         UI.announce(`Étape ${state.stepIndex + 1} sur ${state.groupedSteps.length} : ${step.title}${step.detail ? '. ' + step.detail : ''}`);
     }
 

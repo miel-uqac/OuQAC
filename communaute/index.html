@@ -79,7 +79,53 @@
                 <dt>Vibrations</dt>
                 <dd>Une courte vibration marque chaque étape si ton appareil la permet (non disponible sur iPhone). Elle se désactive dans l'aperçu du trajet.</dd>
             </dl>
+            <h3 class="help-sub">Affichage</h3>
+            <div class="help-settings">
+                <label for="set-text">Taille du texte
+                    <select id="set-text">
+                        <option value="normal">Normale</option>
+                        <option value="large">Grande</option>
+                        <option value="xlarge">Très grande</option>
+                    </select>
+                </label>
+                <label for="set-theme">Thème
+                    <select id="set-theme">
+                        <option value="auto">Automatique (réglage de l'appareil)</option>
+                        <option value="light">Clair</option>
+                        <option value="dark">Sombre</option>
+                    </select>
+                </label>
+                <label for="set-contrast">Contraste
+                    <select id="set-contrast">
+                        <option value="auto">Automatique (réglage de l'appareil)</option>
+                        <option value="more">Élevé</option>
+                        <option value="off">Normal</option>
+                    </select>
+                </label>
+            </div>
+            <div class="help-actions">
+                <button type="button" class="btn btn-ghost btn-wide" id="btn-report">
+                    <i class="fa-solid fa-flag" aria-hidden="true"></i>
+                    Signaler un problème sur ce trajet
+                </button>
+                <p class="pref-note" id="report-note">Copie un message avec le départ, la destination et l'étape. Aucune position ni donnée personnelle n'y figure.</p>
+            </div>
             <form method="dialog"><button type="submit" class="btn btn-primary btn-wide" id="help-close">Fermer</button></form>
+        </dialog>
+
+        <!-- Étape en grand : consigne lisible d'un coup d'oeil -->
+        <dialog id="step-big" class="step-big" aria-labelledby="step-big-title">
+            <p class="step-big-progress" id="step-big-progress"></p>
+            <div class="step-big-main">
+                <div class="step-big-icon" id="step-big-icon" aria-hidden="true"></div>
+                <h2 class="step-big-title" id="step-big-title" tabindex="-1"></h2>
+                <p class="step-big-detail" id="step-big-detail" hidden></p>
+            </div>
+            <div class="step-big-actions">
+                <button type="button" class="btn btn-light" id="step-big-next"></button>
+                <button type="button" class="btn btn-clear" id="step-big-prev">Étape précédente</button>
+                <button type="button" class="btn btn-clear" id="step-big-close">Fermer</button>
+            </div>
         </dialog>
 
         <!-- Overlay chargement -->
@@ -255,6 +301,9 @@
                                 <h2 class="guide-title" id="guide-title" tabindex="-1">—</h2>
                                 <p class="guide-detail" id="guide-detail"></p>
                             </div>
+                            <button type="button" class="guide-expand" id="btn-step-big" aria-label="Afficher l'étape en grand" aria-haspopup="dialog">
+                                <i class="fa-solid fa-expand" aria-hidden="true"></i>
+                            </button>
                         </div>
                         <div class="floor-strip" id="guide-floors" role="group" aria-label="Consulter un niveau du trajet" hidden></div>
                         <p class="viewing-note" id="viewing-note" hidden></p>

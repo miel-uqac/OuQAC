@@ -32,3 +32,10 @@ Troisième passe sur la PWA publique (`communaute/`).
 - **Durée :** `extras.js`, marche à 1,2 m/s (1,0 m/s sans escalier) plus 40 s + 10 s par niveau en ascenseur ou 25 s par niveau en escalier.
 - **Vibration :** `navigator.vibrate` à chaque étape et à l'arrivée, désactivable dans l'aperçu ; non disponible sur iPhone.
 - **Comment ça marche :** boîte de dialogue native (`<dialog>`), fermable avec Échap, focus rendu au bouton « ? ».
+
+## Cinquième passe
+- **Le plus proche :** toilettes, ascenseur et sortie en tête de la recherche vide. L'étage n'est pas détectable (le GPS ne le donne pas) : la référence est le niveau affiché ; on classe par écart de niveau puis distance (`rankNearest`).
+- **Signaler un problème :** bouton dans l'aide, copie un message (version, départ, destination, étape, niveau) sans position ni donnée personnelle (`buildReport`).
+- **Messages courts :** affichés en haut, sous la barre, pour ne plus couvrir la fiche.
+- **Réglages d'affichage (aide) :** taille du texte (112,5 % ou 125 %), thème (auto, clair, sombre), contraste (auto, élevé, normal), via `data-text`, `data-theme`, `data-contrast` sur `<html>` et des variables CSS (`--surface`, `--inverse`). Gardés dans `ouqac.prefs.v1`.
+- **Étape en grand :** bouton dans le bandeau du guidage, boîte plein écran avec les mêmes actions (suivant, précédent, arrivée).
