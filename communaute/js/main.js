@@ -37,7 +37,7 @@ import { parseDestinationParams, findNodeByName } from '../../shared/js/links.js
 import { loadSession, saveSession, clearSession, loadRecents, saveRecents, loadPrefs, savePrefs } from './persistence.js';
 import { pathLengthMeters, estimateSeconds, formatDuration, addRecent, filterRecents, isOnCampus } from './extras.js';
 
-const LEVEL_BY_SCREEN = { home: 'peek', place: 'peek', origin: 'mid', preview: 'mid', guide: 'mid', lost: 'mid', arrived: 'peek' };
+const LEVEL_BY_SCREEN = { home: 'peek', place: 'peek', origin: 'mid', preview: 'mid', guide: 'peek', lost: 'mid', arrived: 'peek' };
 const TAB_FLAG = 'ouqac.tab';
 
 function nodeById(id) {
@@ -582,11 +582,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Durée de marche estimée : longueur réelle des segments + temps par changement de niveau
-    function estimateTripText() {
+    // fromStep : durée restante à partir d'une étape (0 = trajet entier)
+    function estimateTripText(fromStep = 0) {
         if (!state.activeRoute) return '';
-        const points = state.activeRoute.nodes.map(nodeById).filter(Boolean).map(n => ({ lat: n.getLatLng().lat, lng: n.getLatLng().lng, floor: n.userData.floor }));
+        const startNodeIndex = fromStep > 0 ? getStepRange(state.groupedSteps, fromStep)[0] : 0;
+        const points = state.activeRoute.nodes.slice(startNodeIndex).map(nodeById).filter(Boolean).map(n => ({ lat: n.getLatLng().lat, lng: n.getLatLng().lng, floor: n.userData.floor }));
         const transports = state.groupedSteps
-            .filter(step => step.kind === 'elevator' || step.kind === 'stairs')
+            .filter((step, i) => i >= fromStep && (step.kind === 'elevator' || step.kind === 'stairs'))
             .map(step => ({ kind: step.kind, levels: Math.abs(Number(step.toFloor) - Number(step.fromFloor)) || 1 }));
         return formatDuration(estimateSeconds({ distanceM: pathLengthMeters(points), transports, noStairs: state.noStairs }));
     }
@@ -703,7 +705,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         setBuilding(buildingOfNode(CONFIG.PLANS, step.node ? step.node.userData : null));
 
+        const isLast = state.stepIndex >= state.groupedSteps.length - 1;
         UI.renderGuide(step, state.stepIndex, state.groupedSteps.length, {
+            timeText: isLast ? '' : 'reste ' + estimateTripText(state.stepIndex),
             onPrev: prevStep,
             onNext: nextStep,
             onOverview: () => {

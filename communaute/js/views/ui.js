@@ -411,12 +411,14 @@ export function renderPreview({ origin, destination, groupedSteps, warning, noSt
     document.getElementById('preview-from').textContent = origin ? origin.name : '—';
     document.getElementById('preview-to').textContent = destination ? destination.name : '—';
 
+    const timeEl = document.getElementById('preview-time');
+    timeEl.hidden = !durationText;
+    document.getElementById('preview-time-text').textContent = durationText ? `${durationText} à pied` : '';
     const stats = document.getElementById('preview-stats');
     stats.innerHTML = '';
     if (groupedSteps && groupedSteps.length) {
         const floors = new Set(groupedSteps.map(s => s.toFloor || (s.node && s.node.userData ? s.node.userData.floor : null)).filter(Boolean));
         stats.appendChild(chip('fa-shoe-prints', `${groupedSteps.length} étapes`));
-        if (durationText) stats.appendChild(chip('fa-clock', durationText));
         if (floors.size > 1) stats.appendChild(chip('fa-layer-group', `${floors.size} niveaux`));
         if (groupedSteps.some(s => s.kind === 'stairs')) stats.appendChild(chip('fa-stairs', 'Escaliers'));
         else if (groupedSteps.some(s => s.kind === 'elevator')) stats.appendChild(chip('fa-elevator', 'Ascenseur'));
@@ -489,8 +491,8 @@ function chip(iconClass, label) {
 // GUIDAGE
 // ===================================
 
-export function renderGuide(step, index, total, { onPrev, onNext, onOverview, onLost, onArrived, onFloorAck, floorAckLabel }) {
-    document.getElementById('guide-progress').textContent = `Étape ${index + 1} sur ${total}`;
+export function renderGuide(step, index, total, { timeText, onPrev, onNext, onOverview, onLost, onArrived, onFloorAck, floorAckLabel }) {
+    document.getElementById('guide-progress').textContent = `Étape ${index + 1} sur ${total}${timeText ? ` · ${timeText}` : ''}`;
     document.getElementById('guide-title').textContent = step.title;
     const detailEl = document.getElementById('guide-detail');
     detailEl.textContent = step.detail || '';

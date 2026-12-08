@@ -1223,3 +1223,22 @@ h2[tabindex="-1"]:focus { outline: none; }
 .recents-head { display: flex; align-items: center; justify-content: space-between; }
 .recents-clear { background: none; border: none; color: var(--accent-dark); font-size: 0.85rem; padding: 0.5rem; min-height: 2.75rem; }
 .locate-dot { width: 16px; height: 16px; border-radius: 50%; background: #1b5fd1; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(27, 95, 209, 0.4); }
+
+/* Guidage compact : la fiche s'ajuste à son contenu, la carte descend jusqu'à "Étape précédente" */
+.sheet.sheet-peek[data-screen="guide"],
+.sheet.sheet-mid[data-screen="guide"],
+.sheet.sheet-full[data-screen="guide"] { height: auto; transition: none; }
+.screen-guide .screen-head { gap: 0.4rem; padding-bottom: 0.35rem; }
+.screen-guide .guide-card { padding: 0.55rem 0.7rem; gap: 0.65rem; }
+.screen-guide .guide-icon { width: 2.4rem; height: 2.4rem; font-size: 1.15rem; border-radius: 0.75rem; }
+.screen-guide .guide-title { font-size: 1.1rem; margin-top: 0; line-height: 1.2; }
+.screen-guide .guide-detail { font-size: 0.8rem; margin-top: 0; }
+.screen-guide .guide-progress { font-size: 0.65rem; }
+.screen-guide .floor-strip { gap: 0.3rem; flex-wrap: nowrap; overflow-x: auto; }
+.screen-guide .floor-btn { padding: 0.25rem 0.7rem; font-size: 0.8rem; min-height: 2rem; white-space: nowrap; }
+.screen-guide .guide-secondary .btn-text { min-height: 2.25rem; padding: 0.2rem 0.5rem; font-size: 0.85rem; }
+.screen-guide .viewing-note { font-size: 0.78rem; padding: 0.3rem 0.6rem; }
+.screen-guide .screen-foot-row { flex-direction: row; gap: 0.5rem; padding-top: 0.25rem; }
+.screen-guide .screen-foot-row .btn { padding: 0.6rem 0.5rem; font-size: 0.95rem; min-height: 2.9rem; }
+.preview-time { margin: 0.4rem 0 0; font-size: 1rem; color: var(--accent-dark); }
+.preview-time strong { font-weight: 700; }
