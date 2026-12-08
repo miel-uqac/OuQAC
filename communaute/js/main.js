@@ -228,17 +228,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // Ma position : recentrage seulement, jamais une source de guidage (position approximative, rien n'est envoyé)
     let locateLayer = null;
     let locateTimer = 0;
-    document.getElementById('btn-locate').addEventListener('click', () => {
+    // `auto` : demande faite à l'ouverture (silencieuse en cas d'échec, recentre seulement l'accueil vide)
+    function locate({ auto = false } = {}) {
         if (!navigator.geolocation) {
-            UI.showToast('La position n\'est pas disponible sur cet appareil.', 'warning');
+            if (!auto) UI.showToast('La position n\'est pas disponible sur cet appareil.', 'warning');
             return;
         }
-        UI.showToast('Recherche de ta position…');
+        if (!auto) UI.showToast('Recherche de ta position…');
         navigator.geolocation.getCurrentPosition(pos => {
             const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
             const campus = { lat: CONFIG.UQAC_COORDS[0], lng: CONFIG.UQAC_COORDS[1] };
             if (!isOnCampus(here, campus)) {
-                UI.showToast('Tu sembles hors du campus : la carte reste en place.', 'warning');
+                if (!auto) UI.showToast('Tu sembles hors du campus : la carte reste en place.', 'warning');
                 return;
             }
             if (locateLayer) map.removeLayer(locateLayer);
@@ -248,15 +249,18 @@ document.addEventListener('DOMContentLoaded', () => {
             ]).addTo(map);
             clearTimeout(locateTimer);
             locateTimer = setTimeout(() => { if (locateLayer) { map.removeLayer(locateLayer); locateLayer = null; } }, 60000);
+            // À l'ouverture, on ne déplace la carte que si l'utilisateur n'a rien commencé (accueil, recherche vide)
+            if (auto && (state.screen !== 'home' || searchInput.value.trim() !== '')) return;
             const near = nearestBuilding(CONFIG.PLANS, here);
             if (near) setBuilding(near);
             focusOn(L.latLng(here.lat, here.lng), { zoom: 19 });
             UI.announce('Carte centrée sur ta position approximative.');
-            UI.showToast('Position approximative, à utiliser comme repère visuel.');
+            if (!auto) UI.showToast('Position approximative, à utiliser comme repère visuel.');
         }, error => {
-            UI.showToast(error && error.code === 1 ? 'Position refusée : autorise-la dans les réglages du navigateur.' : 'Position introuvable pour le moment.', 'warning');
+            if (!auto) UI.showToast(error && error.code === 1 ? 'Position refusée : autorise-la dans les réglages du navigateur.' : 'Position introuvable pour le moment.', 'warning');
         }, { enableHighAccuracy: true, timeout: 9000, maximumAge: 2000 });
-    });
+    }
+    document.getElementById('btn-locate').addEventListener('click', () => locate());
 
     const helpDialog = document.getElementById('help-dialog');
     document.getElementById('btn-help').addEventListener('click', () => {
@@ -953,6 +957,8 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch { /* ignoré */ }
         syncBuilding();
         bootDone = true;
+        // Demande de position à l'ouverture (le navigateur affiche sa propre autorisation)
+        locate({ auto: true });
     }
 
     // Premier chargement ou nouvelle tentative : le lien direct et le trajet enregistré sont traités une fois les données prêtes
