@@ -37,8 +37,15 @@ function nodeAt(id) {
     return state.nodes.find(n => n.userData.id === id) || null;
 }
 
-function icon(html, className, size = 34) {
-    return L.divIcon({ className: `ouqac-icon ${className}`, html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+// Le contenu est dans un <div class="mk"> : c'est lui qu'on contre-tourne quand la carte est orientée
+// (le conteneur du marqueur porte déjà la translation de Leaflet, on n'y touche pas).
+function icon(html, className, size = 34, anchorY = size / 2) {
+    return L.divIcon({
+        className: 'ouqac-icon',
+        html: `<div class="mk ${className}" style="width:${size}px;height:${size}px">${html}</div>`,
+        iconSize: [size, size],
+        iconAnchor: [size / 2, anchorY]
+    });
 }
 
 function marker(latlng, markerIcon, label) {
@@ -85,7 +92,7 @@ export function routeLatLngs(route, floor = null) {
  * Redessine le trajet pour le niveau affiché.
  * steps : consignes groupées ; stepIndex : null en aperçu.
  */
-export function drawRoute({ route, steps, stepIndex, floor }) {
+export function drawRoute({ route, steps, stepIndex, floor, arrowDeg = 0 }) {
     routeGroup.clearLayers();
     if (!route) return;
     const nodes = route.nodes.map(nodeAt);
@@ -141,11 +148,8 @@ export function drawRoute({ route, steps, stepIndex, floor }) {
         if (anchor && String(anchor.userData.floor) === String(floor)) {
             const chip = `Étape ${stepIndex + 1} sur ${steps.length}`;
             L.marker(anchor.getLatLng(), {
-                icon: L.divIcon({
-                    className: 'ouqac-icon pin-active',
-                    html: `<span class="active-ring"></span><span class="step-chip">${chip}</span>`,
-                    iconSize: [44, 44], iconAnchor: [22, 22]
-                }),
+                // Anneau + flèche : la flèche indique le sens de marche du tronçon (en haut quand la carte suit l'itinéraire)
+                icon: icon(`<span class="active-ring"></span><i class="fa-solid fa-arrow-up active-arrow" style="transform:rotate(${Math.round(arrowDeg)}deg)"></i><span class="step-chip">${chip}</span>`, 'pin-active', 44),
                 pane: 'ouqacMarkers', interactive: false, keyboard: false, alt: chip, title: chip, zIndexOffset: 500
             }).addTo(routeGroup);
         }
@@ -164,7 +168,7 @@ export function drawLandmark(node) {
     if (!node) return;
     const label = 'Dernier repère confirmé';
     L.marker(node.getLatLng(), {
-        icon: icon('<i class="fa-solid fa-location-pin"></i>', 'pin-landmark', 40),
+        icon: icon('<i class="fa-solid fa-location-dot"></i>', 'pin-landmark', 44, 44),
         pane: 'ouqacMarkers', interactive: false, keyboard: false, alt: label, title: label, zIndexOffset: 800
     }).addTo(routeGroup);
 }
@@ -172,12 +176,13 @@ export function drawLandmark(node) {
 // Sélection : salle visée (orange, pulsante) et départ choisi (bleu)
 export function drawSelection({ target, origin, floor }) {
     selectionGroup.clearLayers();
-    const show = (node, className, glyph, label, size) => {
+    const show = (node, className, glyph, label, size, anchorY) => {
         if (!node || String(node.userData.floor) !== String(floor)) return;
-        marker(node.getLatLng(), icon(`<i class="fa-solid ${glyph}"></i>`, className, size), label).addTo(selectionGroup);
+        marker(node.getLatLng(), icon(`<i class="fa-solid ${glyph}"></i>`, className, size, anchorY), label).addTo(selectionGroup);
     };
     show(origin, 'pin-origin', 'fa-circle-dot', 'Départ choisi', 34);
-    show(target, 'pin-target', 'fa-location-dot', 'Destination', 40);
+    // Épingle classique : la pointe (bas du pictogramme) est exactement sur le lieu
+    show(target, 'pin-target', 'fa-location-dot', 'Destination', 44, 44);
 }
 
 export function clearSelection() {

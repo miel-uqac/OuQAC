@@ -19,7 +19,7 @@
  * transition ; l'étape suffit à retrouver les mêmes segments après rechargement.
  **/
 
-import { map, setFloor, focusOn, fitLatLngs, nodeNear } from './map.js';
+import { map, setFloor, focusOn, fitLatLngs, nodeNear, getRotation, setRotation } from './map.js';
 import { loadGraphData } from './controllers/dataController.js';
 import * as RouteCtrl from './controllers/routeController.js';
 import * as UI from './views/ui.js';
@@ -82,10 +82,42 @@ document.addEventListener('DOMContentLoaded', () => {
         return ids.map(nodeById).filter(n => n && String(n.userData.floor) === state.currentFloor).map(n => n.getLatLng());
     }
 
+    // Carte orientée selon l'itinéraire pendant le guidage (désactivable avec la boussole)
+    let followHeading = true;
+
+    // Angle (degrés, sens horaire depuis le haut, carte non tournée) du prochain tronçon de marche
+    function activeHeading() {
+        if (!state.activeRoute) return null;
+        for (let i = state.stepIndex; i < state.groupedSteps.length; i++) {
+            const [start, end] = getStepRange(state.groupedSteps, i);
+            if (end <= start) continue;
+            const a = nodeById(state.activeRoute.nodes[start]);
+            const b = nodeById(state.activeRoute.nodes[start + 1]);
+            if (!a || !b || String(a.userData.floor) !== String(b.userData.floor)) return null;
+            const pa = map.project(a.getLatLng(), 20);
+            const pb = map.project(b.getLatLng(), 20);
+            return (Math.atan2(pb.x - pa.x, -(pb.y - pa.y)) * 180) / Math.PI;
+        }
+        return null;
+    }
+
     async function frame(kind) {
         const token = ++frameToken;
         await sheet.settled();
         if (token !== frameToken) return;
+        if (kind === 'step' && followHeading) {
+            const heading = activeHeading();
+            if (heading !== null) {
+                // Plus court chemin depuis l'angle actuel (pas de tour complet à l'écran)
+                const current = getRotation();
+                let target = -heading;
+                while (target - current > 180) target -= 360;
+                while (target - current < -180) target += 360;
+                setRotation(target);
+            }
+        } else {
+            setRotation(0);
+        }
         if (kind === 'place' && state.targetNode) {
             focusOn(state.targetNode.getLatLng(), { zoom: 20 });
         } else if (kind === 'route-all') {
@@ -95,9 +127,15 @@ document.addEventListener('DOMContentLoaded', () => {
             fitLatLngs(points.length ? points : routePoints());
         } else if (kind === 'step') {
             const points = activeStepPoints();
-            if (points.length >= 2) fitLatLngs(points, { maxZoom: 20 });
+            if (points.length >= 2 && getRotation() !== 0) {
+                // Carte tournée : le cadrage par bornes suppose le nord en haut, on centre le tronçon
+                const box = L.latLngBounds(points);
+                const meters = box.getSouthWest().distanceTo(box.getNorthEast());
+                focusOn(box.getCenter(), { zoom: meters > 35 ? 19 : 20 });
+            } else if (points.length >= 2) fitLatLngs(points, { maxZoom: 20 });
             else if (points.length === 1) focusOn(points[0], { zoom: 20 });
             else fitLatLngs(routePoints(state.currentFloor));
+            redraw(); // la flèche de l'étape suit la rotation définitive
         } else if (kind === 'lost' && lostNode) {
             focusOn(lostNode.getLatLng(), { zoom: 20 });
         } else if (kind === 'building') {
@@ -118,6 +156,7 @@ document.addEventListener('DOMContentLoaded', () => {
     bindViewport(() => {
         map.invalidateSize({ pan: false });
         clearTimeout(reframeTimer);
+        if (getRotation() !== 0) setRotation(getRotation(), true);
         reframeTimer = setTimeout(() => {
             const kind = currentFrameKind();
             if (kind) frame(kind);
@@ -174,6 +213,13 @@ document.addEventListener('DOMContentLoaded', () => {
         frame('building');
     }
 
+    const followBtn = document.getElementById('btn-follow');
+    followBtn.addEventListener('click', () => {
+        followHeading = !followHeading;
+        followBtn.setAttribute('aria-pressed', String(followHeading));
+        frame('step');
+    });
+
     document.getElementById('btn-building-picker').addEventListener('click', () => UI.toggleMenu('building'));
     document.getElementById('btn-floor-picker').addEventListener('click', () => UI.toggleMenu('floor'));
     document.addEventListener('click', event => {
@@ -187,6 +233,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function goTo(screen, { level } = {}) {
         state.screen = screen;
+        if (screen !== 'guide') setRotation(0);
+        document.getElementById('btn-follow').hidden = screen !== 'guide';
         UI.showScreen(screen);
         sheet.setLevel(level || LEVEL_BY_SCREEN[screen]);
         redraw();
@@ -213,7 +261,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 route: state.activeRoute,
                 steps: state.groupedSteps,
                 stepIndex: state.screen === 'preview' ? null : state.stepIndex,
-                floor
+                floor,
+                arrowDeg: state.screen === 'guide' ? (activeHeading() ?? 0) + getRotation() : 0
             });
             if (state.screen === 'lost') Layer.drawLandmark(lostNode && String(lostNode.userData.floor) === floor ? lostNode : null);
         } else {

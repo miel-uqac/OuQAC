@@ -63,7 +63,7 @@ html, body {
     height: var(--vvh);
     overflow: hidden;
     overscroll-behavior: none;
-    background: var(--paper-2);
+    background: #ffffff;
     color: var(--ink);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     font-size: 1rem;
@@ -112,14 +112,12 @@ h1, h2, h3, h4, p { margin: 0; }
 
 .ouqac-icon { background: transparent; border: none; }
 
-.ouqac-icon > i, .ouqac-icon > b {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
 
 /* Repères du trajet : forme + pictogramme, pas seulement la couleur */
-.pin-start, .pin-end, .pin-origin, .pin-target, .pin-transport, .pin-landmark {
+.mk { rotate: calc(var(--map-rot, 0deg) * -1); transition: rotate 0.4s ease; }
+.mk > i, .mk > b { display: flex; align-items: center; justify-content: center; }
+
+.pin-start, .pin-end, .pin-origin, .pin-transport {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -131,13 +129,21 @@ h1, h2, h3, h4, p { margin: 0; }
 .pin-start { background: #2f8a3f; border-radius: 50%; }
 .pin-origin { background: #2c7be5; border-radius: 50%; }
 .pin-end { background: #11161f; border-radius: 0.6rem; }
-.pin-target { background: var(--route); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); animation: pulse 1.8s ease-out infinite; }
-.pin-target > i { transform: rotate(45deg); }
-.pin-landmark { background: #7a3db8; border-radius: 50%; font-size: 1.1rem; }
+.pin-target, .pin-landmark { display: flex; align-items: center; justify-content: center; font-size: 2.4rem; line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.45)); }
+.pin-target { color: var(--route); }
+.pin-target i, .pin-landmark i { -webkit-text-stroke: 3px #ffffff; paint-order: stroke fill; }
+.pin-landmark { color: #7a3db8; }
 .pin-transport { background: #ffffff; color: var(--ink); border-color: var(--ink); border-radius: 0.55rem; gap: 0.15rem; font-size: 0.8rem; }
 .pin-transport b { font-size: 0.7rem; }
 
 .pin-active { position: relative; }
+.active-arrow {
+    position: absolute;
+    inset: 0;
+    font-size: 1.3rem;
+    color: var(--route);
+    transition: transform 0.4s ease;
+}
 .active-ring {
     position: absolute;
     inset: 0;
@@ -1111,4 +1117,33 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
     .guide-title { font-size: 1.1rem; }
     .btn { font-size: 0.95rem; padding: 0.7rem 0.8rem; }
     .screen-foot-row { flex-direction: column; }
+}
+
+
+/* ==========================================================================
+   Carte orientée selon l'itinéraire (guidage)
+   La carte est agrandie (diagonale de l'écran) puis tournée : aucun coin vide.
+   Les repères sont contre-tournés (.mk) pour rester droits.
+   ========================================================================== */
+
+#map.is-rotated { transition: transform 0.5s ease; transform-origin: 50% 50%; }
+
+.map-fab {
+    position: absolute;
+    right: calc(var(--safe-right) + 0.75rem);
+    top: calc(var(--safe-top) + 3.6rem);
+    z-index: 500;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.97);
+    box-shadow: var(--shadow-1);
+    color: var(--ink-2);
+    font-size: 1.1rem;
+}
+.map-fab[aria-pressed="true"] { background: var(--accent); color: #ffffff; }
+
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+    .map-fab { top: calc(var(--safe-top) + 3.6rem); }
 }

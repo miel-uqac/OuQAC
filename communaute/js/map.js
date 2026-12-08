@@ -33,12 +33,48 @@ export function isSidePanel() {
     return window.matchMedia('(min-width: 720px), (orientation: landscape) and (max-height: 520px)').matches;
 }
 
+// ---- Orientation de la carte (guidage) ----
+// Le conteneur Leaflet est agrandi à la diagonale de l'écran, centré, puis tourné en CSS :
+// aucun coin vide. Pendant la rotation les gestes sont coupés (ils suivraient les axes
+// de l'écran et non ceux de la carte) ; le bouton boussole rend la main.
+let rotation = 0;
+
+export function getRotation() {
+    return rotation;
+}
+
+export function setRotation(deg, force = false) {
+    const mapEl = map.getContainer();
+    const app = document.getElementById('app');
+    const next = Math.round(deg * 10) / 10;
+    if (!force && next === rotation && (next === 0) === !mapEl.classList.contains('is-rotated')) return;
+    rotation = next;
+    const root = document.documentElement;
+    root.style.setProperty('--map-rot', `${rotation}deg`);
+    if (rotation === 0) {
+        mapEl.classList.remove('is-rotated');
+        Object.assign(mapEl.style, { left: '', top: '', width: '', height: '', transform: '' });
+        ['dragging', 'touchZoom', 'scrollWheelZoom', 'doubleClickZoom', 'boxZoom'].forEach(h => map[h] && map[h].enable());
+    } else {
+        const w = app.clientWidth;
+        const h = app.clientHeight;
+        const d = Math.ceil(Math.hypot(w, h)) + 4;
+        mapEl.classList.add('is-rotated');
+        Object.assign(mapEl.style, {
+            left: `${(w - d) / 2}px`, top: `${(h - d) / 2}px`, width: `${d}px`, height: `${d}px`,
+            transform: `rotate(${rotation}deg)`
+        });
+        ['dragging', 'touchZoom', 'scrollWheelZoom', 'doubleClickZoom', 'boxZoom'].forEach(h2 => map[h2] && map[h2].disable());
+    }
+    map.invalidateSize({ pan: false });
+}
+
 /**
  * Zone libre de la carte en pixels du conteneur : {top, left, width, height}.
  * À appeler une fois la hauteur de la fiche définitive (Sheet.settled()).
  */
 export function getFreeRect() {
-    const mapRect = map.getContainer().getBoundingClientRect();
+    const mapRect = document.getElementById('app').getBoundingClientRect();
     const sheet = document.getElementById('sheet');
     const topBar = document.getElementById('top-bar');
     const margin = 8;
@@ -67,9 +103,13 @@ export function focusOn(latlng, { zoom = 20, animate = true } = {}) {
     if (!latlng) return;
     const targetZoom = Math.min(Math.max(zoom, map.getMinZoom() || 16), map.getMaxZoom() || 22);
     const free = getFreeRect();
-    const size = map.getSize();
-    const dx = free.left + free.width / 2 - size.x / 2;
-    const dy = free.top + free.height / 2 - size.y / 2;
+    const app = document.getElementById('app');
+    // Décalage voulu à l'écran, ramené dans le repère (éventuellement tourné) de la carte
+    const sx = free.left + free.width / 2 - app.clientWidth / 2;
+    const sy = free.top + free.height / 2 - app.clientHeight / 2;
+    const rad = (rotation * Math.PI) / 180;
+    const dx = sx * Math.cos(rad) + sy * Math.sin(rad);
+    const dy = -sx * Math.sin(rad) + sy * Math.cos(rad);
     const point = map.project(latlng, targetZoom).subtract([dx, dy]);
     const center = map.unproject(point, targetZoom);
     if (animate) map.flyTo(center, targetZoom, { duration: 0.6 });
