@@ -25,6 +25,8 @@
  *    La progression (progress.js) s'appuie sur ces bornes.
  **/
 
+import { publicLabel, publicPhrase } from '../../shared/js/places.js';
+
 const RE_TURN_LEFT = /tourner à gauche/i;
 const RE_TURN_RIGHT = /tourner à droite/i;
 const RE_TURN_BACK = /demi-tour/i;
@@ -46,6 +48,26 @@ function extractFloor(text, fallback) {
     return fallback;
 }
 
+// Donnée d'un nœud (userData du marqueur ou objet brut)
+function dataOf(node) {
+    return node && node.userData ? node.userData : node || null;
+}
+
+function isRising(fromFloor, toFloor) {
+    return Number(toFloor) > Number(fromFloor);
+}
+
+// Titre d'un changement de niveau : annonce toujours le niveau d'arrivée FINAL
+function levelTitle(fromFloor, toFloor) {
+    if (fromFloor === null || fromFloor === undefined || Number.isNaN(Number(fromFloor))) return `Va au niveau ${toFloor}`;
+    return `${isRising(fromFloor, toFloor) ? 'Monte' : 'Descends'} au niveau ${toFloor}`;
+}
+
+/**
+ * Chaque consigne publique : UNE phrase principale (title) et, au besoin, une seconde
+ * ligne (detail) : repère reconnaissable, moyen de transport, précision. Les
+ * identifiants techniques de couloirs ne sont jamais affichés.
+ */
 export function groupSteps(rawSteps, pathCount = null) {
     if (!Array.isArray(rawSteps) || rawSteps.length === 0) return [];
 
@@ -58,15 +80,22 @@ export function groupSteps(rawSteps, pathCount = null) {
         walkBuffer = null;
     }
 
+    function walkDetail(landmarkNode) {
+        const phrase = publicPhrase(dataOf(landmarkNode));
+        return phrase ? `Jusqu'à ${phrase}` : '';
+    }
+
     for (let i = 0; i < rawSteps.length; i++) {
         const step = rawSteps[i];
         const text = step.text;
+        const data = dataOf(step.node);
 
         if (RE_START.test(text)) {
+            const phrase = publicLabel(data);
             grouped.push({
                 kind: 'start',
-                title: 'C\'est parti',
-                detail: text,
+                title: phrase ? `Pars de ${data.type === 'salle' || data.type === 'wc' ? phrase : publicPhrase(data)}` : 'Pars d\'ici',
+                detail: '',
                 node: step.node,
                 pathIndex: step.pathIndex,
                 rawFromIndex: i,
@@ -80,7 +109,7 @@ export function groupSteps(rawSteps, pathCount = null) {
             grouped.push({
                 kind: 'arrive',
                 title: 'Arrivée',
-                detail: text,
+                detail: publicLabel(data),
                 node: step.node,
                 pathIndex: step.pathIndex,
                 rawFromIndex: i,
@@ -89,49 +118,25 @@ export function groupSteps(rawSteps, pathCount = null) {
             continue;
         }
 
-        if (RE_ELEVATOR.test(text)) {
+        const isLift = RE_ELEVATOR.test(text);
+        if (isLift || RE_STAIRS.test(text)) {
             flushWalk();
-            const fromFloor = step.node && step.node.userData ? String(step.node.userData.floor) : null;
+            const kind = isLift ? 'elevator' : 'stairs';
+            const fromFloor = data && data.floor !== undefined ? String(data.floor) : null;
             const toFloor = extractFloor(text, fromFloor);
-            // Fusion ascenseur consécutif (plusieurs niveaux d'affilée)
+            const means = isLift ? 'En ascenseur' : 'Par les escaliers';
+            // Plusieurs niveaux d'affilée avec le même moyen : une seule consigne, niveau d'arrivée final
             const last = grouped[grouped.length - 1];
-            if (last && last.kind === 'elevator' && last.toFloor !== null) {
+            if (last && last.kind === kind && last.toFloor !== null) {
                 last.toFloor = toFloor;
-                last.detail = `Prendre l'ascenseur jusqu'au niveau ${toFloor}`;
+                last.title = levelTitle(last.fromFloor, toFloor);
                 last.rawToIndex = i;
                 continue;
             }
             grouped.push({
-                kind: 'elevator',
-                title: `Niveau ${toFloor}`,
-                detail: `Prendre l'ascenseur jusqu'au niveau ${toFloor}`,
-                fromFloor,
-                toFloor,
-                node: step.node,
-                pathIndex: step.pathIndex,
-                rawFromIndex: i,
-                rawToIndex: i
-            });
-            continue;
-        }
-
-        if (RE_STAIRS.test(text)) {
-            flushWalk();
-            const fromFloor = step.node && step.node.userData ? String(step.node.userData.floor) : null;
-            const toFloor = extractFloor(text, fromFloor);
-            // Escaliers enchaînés sans marche entre deux : une seule consigne
-            const lastStairs = grouped[grouped.length - 1];
-            if (lastStairs && lastStairs.kind === 'stairs' && lastStairs.toFloor !== null) {
-                lastStairs.toFloor = toFloor;
-                lastStairs.title = `Niveau ${toFloor}`;
-                lastStairs.detail = `Prendre les escaliers jusqu'au niveau ${toFloor}`;
-                lastStairs.rawToIndex = i;
-                continue;
-            }
-            grouped.push({
-                kind: 'stairs',
-                title: `Niveau ${toFloor}`,
-                detail: `Prendre les escaliers jusqu'au niveau ${toFloor}`,
+                kind,
+                title: levelTitle(fromFloor, toFloor),
+                detail: means,
                 fromFloor,
                 toFloor,
                 node: step.node,
@@ -146,8 +151,8 @@ export function groupSteps(rawSteps, pathCount = null) {
             flushWalk();
             grouped.push({
                 kind: 'door',
-                title: RE_EXIT.test(text) ? 'Sortir du bâtiment' : 'Entrer dans le bâtiment',
-                detail: text,
+                title: RE_EXIT.test(text) ? 'Sors du bâtiment' : 'Entre dans le bâtiment',
+                detail: '',
                 node: step.node,
                 pathIndex: step.pathIndex,
                 rawFromIndex: i,
@@ -159,13 +164,14 @@ export function groupSteps(rawSteps, pathCount = null) {
         if (RE_TURN_LEFT.test(text) || RE_TURN_RIGHT.test(text) || RE_TURN_BACK.test(text)) {
             flushWalk();
             let title;
-            if (RE_TURN_LEFT.test(text)) title = 'Tourner à gauche';
-            else if (RE_TURN_RIGHT.test(text)) title = 'Tourner à droite';
-            else title = 'Faire demi-tour';
+            if (RE_TURN_LEFT.test(text)) title = 'Tourne à gauche';
+            else if (RE_TURN_RIGHT.test(text)) title = 'Tourne à droite';
+            else title = 'Fais demi-tour';
+            const phrase = publicPhrase(data);
             grouped.push({
                 kind: 'turn',
                 title,
-                detail: text,
+                detail: phrase ? `Près de ${phrase}` : '',
                 node: step.node,
                 pathIndex: step.pathIndex,
                 rawFromIndex: i,
@@ -176,14 +182,13 @@ export function groupSteps(rawSteps, pathCount = null) {
 
         // Continuer tout droit ou avancer : on accumule
         const landmark = text.match(RE_LANDMARK);
-        const landmarkName = landmark ? landmark[1].trim() : null;
 
         if (!walkBuffer) {
             walkBuffer = {
                 kind: 'walk',
-                title: 'Continuer tout droit',
-                detail: landmarkName ? `Avancer jusqu'à ${landmarkName}` : 'Continuer tout droit dans le couloir',
-                landmark: landmarkName,
+                title: 'Continue tout droit',
+                detail: landmark ? walkDetail(step.landmarkNode) : '',
+                landmarkNode: landmark ? step.landmarkNode : null,
                 node: step.node,
                 pathIndex: step.pathIndex,
                 rawFromIndex: i,
@@ -191,9 +196,9 @@ export function groupSteps(rawSteps, pathCount = null) {
             };
         } else {
             walkBuffer.rawToIndex = i;
-            if (landmarkName) {
-                walkBuffer.landmark = landmarkName;
-                walkBuffer.detail = `Avancer jusqu'à ${landmarkName}`;
+            if (landmark && step.landmarkNode) {
+                walkBuffer.landmarkNode = step.landmarkNode;
+                walkBuffer.detail = walkDetail(step.landmarkNode) || walkBuffer.detail;
             }
         }
     }

@@ -105,7 +105,7 @@
                     <div class="screen-head">
                         <div class="place-header">
                             <div class="place-title">
-                                <h2 id="place-name">—</h2>
+                                <h2 id="place-name" tabindex="-1">—</h2>
                                 <p id="place-sub" class="place-sub"></p>
                             </div>
                             <button type="button" class="btn-circle" id="place-close" aria-label="Retour à la recherche">
@@ -132,7 +132,7 @@
                                 <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
                             </button>
                             <div>
-                                <h2>D'où pars-tu ?</h2>
+                                <h2 tabindex="-1" id="origin-title">D'où pars-tu ?</h2>
                                 <p class="origin-hint">Choisis une salle ou un repère, ou touche-le sur le plan. Pas de GPS à l'intérieur des pavillons.</p>
                             </div>
                         </div>
@@ -160,7 +160,7 @@
                             <button type="button" class="btn-back" id="preview-back" aria-label="Retour à la destination">
                                 <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
                             </button>
-                            <h2>Aperçu du trajet</h2>
+                            <h2 tabindex="-1" id="preview-title">Aperçu du trajet</h2>
                         </div>
                         <div class="route-line">
                             <div class="route-point"><i class="fa-regular fa-circle" aria-hidden="true"></i><span id="preview-from">—</span></div>
@@ -190,6 +190,14 @@
                             <i class="fa-solid fa-play" aria-hidden="true"></i>
                             Démarrer le guidage
                         </button>
+                        <button type="button" id="btn-same-end" class="btn btn-primary btn-wide" hidden>
+                            <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>
+                            Terminer
+                        </button>
+                        <button type="button" id="btn-resume-previous" class="btn btn-primary btn-wide" hidden>
+                            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+                            Reprendre le trajet précédent
+                        </button>
                         <button type="button" id="btn-change-origin" class="btn btn-ghost btn-wide">
                             <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
                             Changer le départ
@@ -208,18 +216,12 @@
                             <div class="guide-icon" id="guide-icon" aria-hidden="true"></div>
                             <div class="guide-text">
                                 <p class="guide-progress" id="guide-progress">—</p>
-                                <h2 class="guide-title" id="guide-title">—</h2>
+                                <h2 class="guide-title" id="guide-title" tabindex="-1">—</h2>
                                 <p class="guide-detail" id="guide-detail"></p>
                             </div>
                         </div>
                     </div>
                     <div class="screen-scroll">
-                        <div class="guide-context" id="guide-context" hidden>
-                            <button type="button" id="btn-floor-ack" class="btn btn-contextual btn-wide">
-                                <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-                                <span id="floor-ack-label">Je suis au niveau…</span>
-                            </button>
-                        </div>
                         <div class="floor-strip" id="guide-floors" role="group" aria-label="Consulter un niveau du trajet" hidden></div>
                         <p class="viewing-note" id="viewing-note" hidden></p>
                         <div class="guide-secondary">
@@ -239,8 +241,8 @@
                             Étape précédente
                         </button>
                         <button type="button" id="btn-next" class="btn btn-primary">
-                            Étape suivante
-                            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                            <span id="next-label">Étape suivante</span>
+                            <i class="fa-solid fa-arrow-right" id="next-icon" aria-hidden="true"></i>
                         </button>
                         <button type="button" id="btn-arrived" class="btn btn-success" hidden>
                             <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>
@@ -256,7 +258,7 @@
                             <div class="guide-icon" aria-hidden="true"><i class="fa-solid fa-location-pin"></i></div>
                             <div class="guide-text">
                                 <p class="guide-progress">Dernier repère confirmé</p>
-                                <h2 class="guide-title" id="lost-name">—</h2>
+                                <h2 class="guide-title" id="lost-name" tabindex="-1">—</h2>
                                 <p class="guide-detail" id="lost-floor"></p>
                             </div>
                         </div>
@@ -280,7 +282,7 @@
                 <div class="screen screen-arrived" data-screen="arrived" hidden>
                     <div class="screen-scroll screen-center">
                         <div class="arrived-check" aria-hidden="true"><i class="fa-solid fa-flag-checkered"></i></div>
-                        <h2>Tu es arrivé(e)</h2>
+                        <h2 tabindex="-1" id="arrived-title">Tu es arrivé(e)</h2>
                         <p id="arrived-name">—</p>
                     </div>
                     <div class="screen-foot">
@@ -303,6 +305,7 @@
         </div>
 
         <!-- Messages pour les lecteurs d'écran -->
+        <div id="sr-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
         <div id="app-message" class="app-message" role="status" aria-live="polite" hidden></div>
         <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
     </div>

@@ -82,3 +82,36 @@ export function applyNewOrigin(session, originId) {
 export function shouldAutoResume({ hasSavedTrip, sameBrowserSession }) {
     return Boolean(hasSavedTrip && sameBrowserSession);
 }
+
+/**
+ * Écran à enregistrer pour la reprise après un rechargement.
+ * - "Je me suis perdu" et la recherche d'un nouveau départ pendant le guidage
+ *   (originMode 'lost') reprennent sur le guidage : le trajet en cours n'est
+ *   remplacé qu'une fois le nouveau départ choisi ;
+ * - la recherche d'un autre départ depuis l'aperçu reprend sur l'aperçu.
+ * - `tripAtRisk` : un nouveau départ vient d'être choisi mais le guidage
+ *   précédent n'est pas encore abandonné (aperçu du nouveau trajet).
+ */
+export function getPersistedScreen(screen, originMode = 'new', tripAtRisk = false) {
+    if (screen === 'lost') return 'guide';
+    if (screen === 'origin') {
+        if (originMode === 'lost') return 'guide';
+        if (originMode === 'change') return 'preview';
+        return 'place';
+    }
+    if (screen === 'preview' && tripAtRisk) return 'guide';
+    return screen;
+}
+
+/**
+ * "Retour" (bouton de la fiche ou du navigateur) : action selon l'écran.
+ * 'leave' : rien à défaire, le navigateur quitte la page (accueil) ;
+ * 'stay' : guidage ou arrivée, on reste sur place pour ne pas perdre le trajet ;
+ * 'resume-previous' : aperçu d'un nouveau départ pendant le guidage, on reprend le trajet précédent.
+ */
+export function getPopAction(screen, originMode = 'new', hasPreviousTrip = false) {
+    if (screen === 'home') return { type: 'leave' };
+    if (hasPreviousTrip && (screen === 'preview' || screen === 'origin')) return { type: 'resume-previous' };
+    const target = getBackTarget(screen, originMode);
+    return target ? { type: 'go', target } : { type: 'stay' };
+}

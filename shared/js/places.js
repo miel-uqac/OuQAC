@@ -130,6 +130,45 @@ export function getSuggestedPlaces(nodes) {
     return { source: 'landmarks', places: landmarks };
 }
 
+// ==========================================
+// LIBELLÉS PUBLICS
+// ==========================================
+// Les nœuds portent parfois des identifiants techniques (P2-C2, V1-Ext-Sortie-1) que rien
+// n'affiche sur place. On n'affiche à l'étudiant que ce qui est reconnaissable : un numéro
+// de salle, ou un type de lieu fiable (sortie, passerelle, ascenseur, escalier).
+
+// Libellé public d'un nœud, ou '' si son nom n'est qu'un identifiant technique (couloir, carrefour)
+export function publicLabel(node) {
+    if (!node || typeof node.name !== 'string' || node.name.trim() === '') return '';
+    if (node.type === 'salle' || node.type === 'wc' || node.featured === true) return node.name.trim();
+    const group = landmarkGroup(node);
+    const n = normalizeText(node.name);
+    if (group === 'entrees') {
+        if (/(^|[^a-z])rue([^a-z]|$)/.test(n)) return 'Accès depuis la rue';
+        if (/(^|[^a-z])ext([^a-z]|$)/.test(n)) return 'Sortie extérieure';
+        return /sortie/.test(n) ? 'Sortie' : 'Entrée';
+    }
+    if (group === 'passerelles') return 'Passerelle';
+    if (node.type === 'ascenseur') return 'Ascenseur';
+    if (node.type === 'escalier') return 'Escalier';
+    return '';
+}
+
+// Forme utilisable dans une phrase : "l'ascenseur", "la salle P2-1"... '' si rien de reconnaissable
+export function publicPhrase(node) {
+    const label = publicLabel(node);
+    if (label === '') return '';
+    if (node.type === 'salle') return `la salle ${label}`;
+    if (node.type === 'wc') return 'les toilettes';
+    if (label === 'Ascenseur') return 'l\'ascenseur';
+    if (label === 'Escalier') return 'l\'escalier';
+    if (label === 'Sortie' || label === 'Sortie extérieure') return label === 'Sortie' ? 'la sortie' : 'la sortie extérieure';
+    if (label === 'Entrée') return 'l\'entrée';
+    if (label === 'Passerelle') return 'la passerelle';
+    if (label === 'Accès depuis la rue') return 'l\'accès depuis la rue';
+    return label;
+}
+
 // "manger, café ,, repas" -> ["manger", "café", "repas"]
 export function parseKeywords(text) {
     if (typeof text !== 'string') return [];

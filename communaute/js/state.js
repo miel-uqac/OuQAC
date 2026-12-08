@@ -21,6 +21,9 @@ export const state = {
     // D'où l'on est arrivé dans "D'où pars-tu ?" : new, change, lost
     originMode: 'new',
 
+    // Trajet en cours mis de côté pendant la recherche d'un nouveau départ ({ startNode, stepIndex, noStairs })
+    previousTrip: null,
+
     // Lieu visé (fiche)
     targetNode: null,
 

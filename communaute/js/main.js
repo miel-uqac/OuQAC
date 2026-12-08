@@ -30,7 +30,7 @@ import { Sheet } from './sheet.js';
 import { bindViewport } from './viewport.js';
 import { groupSteps } from './stepGrouper.js';
 import { getConfirmedNodeIndex, getStepRange } from './progress.js';
-import { getMapTapAction, getBackTarget, describeLostState, applyNewOrigin, shouldAutoResume } from './flow.js';
+import { getMapTapAction, describeLostState, applyNewOrigin, shouldAutoResume, getPersistedScreen, getPopAction } from './flow.js';
 import { getSuggestedPlaces, matchesSearch, isSearchable, isLandmark } from '../../shared/js/places.js';
 import { getBuildings, getBuildingFloors, getFloorAvailability, buildingOfNode, buildingAtPoint, nearestBuilding, planPolygon } from '../../shared/js/buildings.js';
 import { parseDestinationParams, findNodeByName } from '../../shared/js/links.js';
@@ -56,8 +56,9 @@ const isOriginCandidate = data => isSearchable(data) || isLandmark(data);
 
 document.addEventListener('DOMContentLoaded', () => {
     const sheet = new Sheet(document.getElementById('sheet'));
-    const graphLoaded = loadGraphData();
+    let bootDone = false;
     Layer.mountLayers();
+    loadAndBoot();
 
     // ----------------------------------------------------------------
     // CADRAGE (toujours après la hauteur définitive de la fiche)
@@ -223,6 +224,7 @@ document.addEventListener('DOMContentLoaded', () => {
         frame('step');
     });
 
+    UI.bindMenuKeys();
     document.getElementById('btn-building-picker').addEventListener('click', () => UI.toggleMenu('building'));
     document.getElementById('btn-floor-picker').addEventListener('click', () => UI.toggleMenu('floor'));
     document.addEventListener('click', event => {
@@ -235,6 +237,7 @@ document.addEventListener('DOMContentLoaded', () => {
     let lostNode = null;
 
     function goTo(screen, { level } = {}) {
+        const changed = state.screen !== screen;
         state.screen = screen;
         if (screen !== 'guide') setRotation(0);
         document.getElementById('btn-follow').hidden = screen !== 'guide';
@@ -242,17 +245,58 @@ document.addEventListener('DOMContentLoaded', () => {
         sheet.setLevel(level || LEVEL_BY_SCREEN[screen]);
         redraw();
         persistCurrent();
+        if (screen === 'home') dropHistoryEntry();
+        else pushHistoryEntry();
+        if (bootDone && changed) UI.focusScreenTitle(screen);
     }
 
     function persistCurrent() {
+        // Pendant la recherche d'un nouveau départ, c'est le trajet précédent qui reste enregistré :
+        // un rechargement reprend donc à la même étape
+        const prev = state.previousTrip;
         saveSession({
             destinationId: state.endNode ? state.endNode.userData.id : null,
-            originId: state.startNode ? state.startNode.userData.id : null,
-            noStairs: state.noStairs,
-            // "Je me suis perdu" se reprend sur le guidage
-            screen: state.screen === 'lost' ? 'guide' : state.screen,
-            stepIndex: state.stepIndex
+            originId: prev ? prev.startNode.userData.id : (state.startNode ? state.startNode.userData.id : null),
+            noStairs: prev ? prev.noStairs : state.noStairs,
+            screen: getPersistedScreen(state.screen, state.originMode, Boolean(prev)),
+            stepIndex: prev ? prev.stepIndex : state.stepIndex
         });
+    }
+
+    // ----------------------------------------------------------------
+    // HISTORIQUE DU NAVIGATEUR : une entrée tant qu'un écran autre que l'accueil est ouvert
+    // ----------------------------------------------------------------
+    let historyEntry = false;
+    let skipPops = 0;
+
+    function pushHistoryEntry() {
+        if (historyEntry) return;
+        window.history.pushState({ ouqac: 1 }, '');
+        historyEntry = true;
+    }
+
+    function dropHistoryEntry() {
+        if (!historyEntry) return;
+        historyEntry = false;
+        skipPops++;
+        window.history.back();
+    }
+
+    window.addEventListener('popstate', () => {
+        if (skipPops > 0) {
+            skipPops--;
+            return;
+        }
+        historyEntry = false;
+        if (state.screen === 'home') return;
+        goBack();
+        if (state.screen !== 'home') pushHistoryEntry();
+    });
+
+    // Retour de la fiche : même chemin que le bouton Précédent du navigateur
+    function uiBack() {
+        if (historyEntry) window.history.back();
+        else goBack();
     }
 
     function redraw() {
@@ -315,6 +359,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Retour à l'accueil : la recherche est restituée telle qu'elle était (texte, résultats, défilement)
     function showHome({ restore = true } = {}) {
+        state.previousTrip = null;
         state.targetNode = null;
         state.endNode = null;
         state.startNode = null;
@@ -378,7 +423,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setBuilding(buildingOfNode(CONFIG.PLANS, data));
         setFloor(data.floor);
         UI.updateFloorChip(String(data.floor));
-        UI.renderPlaceCard(data, { onClose: goBack, onGo: () => openOrigin('new') });
+        UI.renderPlaceCard(data, { onClose: uiBack, onGo: () => openOrigin('new') });
         goTo('place');
         frame('place');
     }
@@ -412,7 +457,7 @@ document.addEventListener('DOMContentLoaded', () => {
         originInput.value = '';
         renderOriginResults('');
         originResultsBox.parentElement.scrollTop = 0;
-        document.getElementById('origin-back').onclick = goBack;
+        document.getElementById('origin-back').onclick = uiBack;
         goTo('origin');
     }
 
@@ -434,13 +479,17 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         blurActive();
+        // Nouveau départ pendant le guidage : le trajet en cours est mis de côté jusqu'au choix confirmé
+        if (state.originMode === 'lost' && state.activeRoute && state.startNode && !state.previousTrip) {
+            state.previousTrip = { startNode: state.startNode, stepIndex: state.stepIndex, noStairs: state.noStairs };
+        }
         const next = applyNewOrigin(
             { originId: null, destinationId: state.endNode.userData.id, noStairs: state.noStairs, stepIndex: state.stepIndex },
             node.userData.id
         );
         state.startNode = node;
         state.stepIndex = next.stepIndex;
-        state.originMode = 'new';
+        state.originMode = state.previousTrip ? 'change' : 'new';
         openPreview();
     }
 
@@ -463,8 +512,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const startData = dataOf(state.startNode);
         const endData = dataOf(state.endNode);
         const handlers = {
-            onBack: goBack,
+            onBack: uiBack,
             onStart: startGuide,
+            onSameEnd: endTrip,
+            onResumePrevious: state.previousTrip ? resumePreviousTrip : null,
             onToggleNoStairs: value => {
                 state.noStairs = !!value;
                 persistCurrent();
@@ -481,7 +532,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (startData && endData && startData.id === endData.id) {
             clearRoute();
-            UI.renderPreview({ ...base, groupedSteps: null, mode: 'same', warning: '<strong>Le départ est déjà ta destination.</strong> Choisis un autre départ.' }, handlers);
+            UI.renderPreview({ ...base, groupedSteps: null, mode: 'same', warning: '<strong>Tu es déjà à destination.</strong> Termine le trajet, ou choisis un autre départ.' }, handlers);
             renderPreviewFloors();
             goTo('preview');
             return;
@@ -527,6 +578,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ----------------------------------------------------------------
     function startGuide() {
         if (!state.groupedSteps || state.groupedSteps.length === 0) return;
+        state.previousTrip = null;
         state.stepIndex = 0;
         goTo('guide');
         renderCurrentStep();
@@ -585,6 +637,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateViewingNote();
         persistCurrent();
         frame('step');
+        UI.announce(`Étape ${state.stepIndex + 1} sur ${state.groupedSteps.length} : ${step.title}${step.detail ? '. ' + step.detail : ''}`);
     }
 
     function nextStep() {
@@ -643,6 +696,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function endTrip() {
+        state.previousTrip = null;
         clearSession();
         showHome({ restore: false });
         frame('campus');
@@ -653,7 +707,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // RETOUR
     // ----------------------------------------------------------------
     function goBack() {
-        const target = getBackTarget(state.screen, state.originMode);
+        const action = getPopAction(state.screen, state.originMode, Boolean(state.previousTrip));
+        if (action.type === 'resume-previous') {
+            resumePreviousTrip();
+            return;
+        }
+        if (action.type !== 'go') return;
+        const target = action.target;
         if (target === 'home') {
             showHome();
         } else if (target === 'place') {
@@ -668,6 +728,29 @@ document.addEventListener('DOMContentLoaded', () => {
         } else if (target === 'guide') {
             resumeGuide();
         }
+    }
+
+    // Reprend le trajet mis de côté (même départ, même préférence, même étape)
+    function resumePreviousTrip() {
+        const prev = state.previousTrip;
+        state.previousTrip = null;
+        if (!prev) return;
+        state.originMode = 'new';
+        state.startNode = prev.startNode;
+        state.noStairs = prev.noStairs;
+        const route = computeRoute();
+        if (!route) {
+            UI.showMessage('Le trajet précédent ne peut pas être recalculé.');
+            state.startNode = null;
+            clearRoute();
+            showPlace(state.endNode);
+            return;
+        }
+        setRoute(route);
+        state.stepIndex = Math.min(Math.max(prev.stepIndex, 0), state.groupedSteps.length - 1);
+        goTo('guide');
+        renderCurrentStep();
+        UI.announce('Trajet précédent repris.');
     }
 
     // ----------------------------------------------------------------
@@ -720,7 +803,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ----------------------------------------------------------------
     // CHARGEMENT INITIAL
     // ----------------------------------------------------------------
-    graphLoaded.then(() => {
+    function boot() {
         const initial = buildingAtPoint(CONFIG.PLANS, map.getCenter()) || nearestBuilding(CONFIG.PLANS, map.getCenter()) || CONFIG.BUILDINGS[0].id;
         state.currentBuilding = initial;
         refreshBuildingUi();
@@ -743,7 +826,20 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (missing.length > 0) UI.showMessage(`Lieu introuvable : ${missing.join(', ')}`);
 
-        if (from && to) {
+        // Rechargement d'un lien direct pendant un guidage de la même session : on reprend le trajet en cours
+        const saved = loadSession();
+        let sameTabNow = false;
+        try {
+            sameTabNow = window.sessionStorage.getItem(TAB_FLAG) === '1';
+        } catch { /* stockage de session indisponible */ }
+        const resumeOverLink = Boolean(
+            to && saved && sameTabNow && saved.screen === 'guide' && saved.originId &&
+            saved.destinationId === to.userData.id && (!from || saved.originId === from.userData.id || state.previousTrip === null)
+        );
+
+        if (resumeOverLink && restoreSession(saved)) {
+            // trajet repris
+        } else if (from && to) {
             state.startNode = from;
             state.endNode = to;
             state.targetNode = to;
@@ -769,7 +865,14 @@ document.addEventListener('DOMContentLoaded', () => {
             window.sessionStorage.setItem(TAB_FLAG, '1');
         } catch { /* ignoré */ }
         syncBuilding();
-    });
+        bootDone = true;
+    }
+
+    // Premier chargement ou nouvelle tentative : le lien direct et le trajet enregistré sont traités une fois les données prêtes
+    async function loadAndBoot() {
+        const ok = await loadGraphData(loadAndBoot);
+        if (ok) boot();
+    }
 
     // ----------------------------------------------------------------
     // SERVICE WORKER : PRÉPARATION HORS LIGNE ET MISES À JOUR

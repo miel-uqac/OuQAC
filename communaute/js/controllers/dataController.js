@@ -33,10 +33,14 @@ import * as PathCtrl from './pathController.js';
 import * as UI from '../views/ui.js';
 import { state } from '../state.js';
 
-export async function loadGraphData() {
+export async function loadGraphData(onRetry) {
     // Indicateur de chargement tant que la recherche n'est pas prête
     UI.showLoadingIndicator();
     UI.hideDataError();
+    // Nouvelle tentative : on repart de zéro pour ne jamais dupliquer les lieux ou les chemins
+    state.nodes.length = 0;
+    state.paths.length = 0;
+    state.dataReady = false;
 
     try {
         // Chemin vers graph.json
@@ -60,6 +64,7 @@ export async function loadGraphData() {
 
         state.dataReady = true;
         UI.hideLoadingIndicator();
+        return true;
 
     } catch (error) {
         console.error("Impossible de charger le fichier graph.json :", error);
@@ -68,7 +73,8 @@ export async function loadGraphData() {
         // Message + bouton « Réessayer » au lieu d'une carte vide
         UI.showDataError(
             "Impossible de charger les données du campus. Vérifiez votre connexion.",
-            () => loadGraphData()
+            () => (onRetry ? onRetry() : loadGraphData())
         );
+        return false;
     }
 }

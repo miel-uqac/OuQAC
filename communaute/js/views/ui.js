@@ -9,7 +9,7 @@
 import { CONFIG } from '../config.js';
 import { iconForStep } from '../stepGrouper.js';
 import { SCREENS } from '../flow.js';
-import { landmarkGroup, landmarkGroupLabel } from '../../../shared/js/places.js';
+import { landmarkGroup, landmarkGroupLabel, publicLabel } from '../../../shared/js/places.js';
 
 // ===================================
 // INDICATEURS ET MESSAGES
@@ -141,7 +141,10 @@ export function renderBuildingMenu(buildings, currentId, onPick) {
     const menu = document.getElementById('building-menu');
     menu.innerHTML = '';
     const current = buildings.find(b => b.id === currentId);
-    document.getElementById('building-name').textContent = current ? current.name : 'Pavillon';
+    // Pastille compacte : la partie distinctive du nom d'abord ; le nom complet reste dans le menu et le nom accessible
+    const shortName = current ? current.name.replace(/^Pavillon\s+/i, '') : 'Pavillon';
+    document.getElementById('building-name').textContent = shortName;
+    document.getElementById('btn-building-picker').setAttribute('aria-label', current ? `Pavillon : ${current.name}. Changer de pavillon` : 'Changer de pavillon');
     buildings.forEach(building => {
         menu.appendChild(menuItem(building.name, {
             active: building.id === currentId,
@@ -156,8 +159,43 @@ export function toggleMenu(which, visible) {
         const menu = document.getElementById(`${name}-menu`);
         const button = document.getElementById(`btn-${name}-picker`);
         const show = name === which ? (visible === undefined ? menu.hidden : visible) : false;
+        const wasHidden = menu.hidden;
         menu.hidden = !show;
         button.setAttribute('aria-expanded', show ? 'true' : 'false');
+        // Ouverture au clavier : le focus passe sur l'élément choisi ; il revient sur le bouton à la fermeture
+        if (show && wasHidden) {
+            const target = menu.querySelector('.menu-item.is-active') || menu.querySelector('.menu-item');
+            if (target) target.focus({ preventScroll: true });
+        } else if (!show && !wasHidden && menu.contains(document.activeElement)) {
+            button.focus({ preventScroll: true });
+        }
+    });
+}
+
+// Clavier des menus : flèches, Début/Fin, Échap (ferme et rend le focus au bouton)
+export function bindMenuKeys() {
+    ['building', 'floor'].forEach(name => {
+        const menu = document.getElementById(`${name}-menu`);
+        const button = document.getElementById(`btn-${name}-picker`);
+        menu.addEventListener('keydown', event => {
+            const items = [...menu.querySelectorAll('.menu-item')];
+            const i = items.indexOf(document.activeElement);
+            let next = null;
+            if (event.key === 'ArrowDown') next = items[(i + 1) % items.length];
+            else if (event.key === 'ArrowUp') next = items[(i - 1 + items.length) % items.length];
+            else if (event.key === 'Home') next = items[0];
+            else if (event.key === 'End') next = items[items.length - 1];
+            else if (event.key === 'Escape') {
+                event.preventDefault();
+                toggleMenu(null, false);
+                button.focus({ preventScroll: true });
+                return;
+            }
+            if (next) {
+                event.preventDefault();
+                next.focus({ preventScroll: true });
+            }
+        });
     });
 }
 
@@ -261,7 +299,7 @@ function renderResultItem(data, onPick) {
         <span class="result-name"></span>
         <span class="result-meta"></span>
     `;
-    body.querySelector('.result-name').textContent = data.name || '(sans nom)';
+    body.querySelector('.result-name').textContent = publicLabel(data) || data.name || '(sans nom)';
     body.querySelector('.result-meta').textContent = describeNode(data);
 
     const chev = document.createElement('span');
@@ -370,7 +408,15 @@ export function renderPreview({ origin, destination, groupedSteps, warning, noSt
         num.className = 'step-num';
         num.textContent = String(i + 1);
         const text = document.createElement('span');
-        text.textContent = step.detail || step.title;
+        const main = document.createElement('strong');
+        main.textContent = step.title;
+        text.appendChild(main);
+        if (step.detail) {
+            const sub = document.createElement('span');
+            sub.className = 'preview-step-detail';
+            sub.textContent = step.detail;
+            text.appendChild(sub);
+        }
         row.appendChild(num);
         row.appendChild(text);
         stepsBox.appendChild(row);
@@ -383,14 +429,20 @@ export function renderPreview({ origin, destination, groupedSteps, warning, noSt
     const btnStart = document.getElementById('btn-start');
     const btnOrigin = document.getElementById('btn-change-origin');
     const btnDest = document.getElementById('btn-change-destination');
+    const btnSameEnd = document.getElementById('btn-same-end');
+    const btnResumePrev = document.getElementById('btn-resume-previous');
     btnStart.hidden = mode !== 'ok';
-    btnDest.hidden = mode === 'ok';
+    btnSameEnd.hidden = mode !== 'same';
+    btnResumePrev.hidden = !handlers.onResumePrevious;
+    btnDest.hidden = mode === 'ok' || mode === 'same';
     // Départ impossible ou identique : changer le départ devient l'action principale
-    btnOrigin.classList.toggle('btn-primary', mode !== 'ok');
-    btnOrigin.classList.toggle('btn-ghost', mode === 'ok');
+    btnOrigin.classList.toggle('btn-primary', mode === 'noroute' && !handlers.onResumePrevious);
+    btnOrigin.classList.toggle('btn-ghost', mode !== 'noroute' || Boolean(handlers.onResumePrevious));
 
     document.getElementById('preview-back').onclick = handlers.onBack;
     btnStart.onclick = handlers.onStart;
+    btnSameEnd.onclick = handlers.onSameEnd;
+    btnResumePrev.onclick = handlers.onResumePrevious || null;
     btnOrigin.onclick = handlers.onChangeOrigin;
     btnDest.onclick = handlers.onChangeDestination;
 }
@@ -410,7 +462,9 @@ function chip(iconClass, label) {
 export function renderGuide(step, index, total, { onPrev, onNext, onOverview, onLost, onArrived, onFloorAck, floorAckLabel }) {
     document.getElementById('guide-progress').textContent = `Étape ${index + 1} sur ${total}`;
     document.getElementById('guide-title').textContent = step.title;
-    document.getElementById('guide-detail').textContent = step.detail || '';
+    const detailEl = document.getElementById('guide-detail');
+    detailEl.textContent = step.detail || '';
+    detailEl.hidden = !step.detail;
     document.getElementById('guide-icon').innerHTML = `<i class="fa-solid ${iconForStep(step)}" aria-hidden="true"></i>`;
 
     const btnPrev = document.getElementById('btn-prev');
@@ -418,24 +472,23 @@ export function renderGuide(step, index, total, { onPrev, onNext, onOverview, on
     const btnArrived = document.getElementById('btn-arrived');
     btnPrev.disabled = index <= 0;
     btnPrev.onclick = onPrev;
-    btnNext.onclick = onNext;
     btnArrived.onclick = onArrived;
 
     const isArrival = step.kind === 'arrive' || index === total - 1;
+    const isLevelChange = (step.kind === 'elevator' || step.kind === 'stairs') && Boolean(step.toFloor);
     btnNext.hidden = isArrival;
     btnArrived.hidden = !isArrival;
 
+    // Changement d'étage : l'action principale du pied fixe devient la confirmation du niveau
+    document.getElementById('next-label').textContent = isLevelChange
+        ? (floorAckLabel || `Je suis au niveau ${step.toFloor}`)
+        : 'Étape suivante';
+    document.getElementById('next-icon').className = `fa-solid ${isLevelChange ? 'fa-check' : 'fa-arrow-right'}`;
+    btnNext.classList.toggle('is-level-ack', isLevelChange);
+    btnNext.onclick = isLevelChange && onFloorAck ? onFloorAck : onNext;
+
     document.getElementById('btn-overview').onclick = onOverview;
     document.getElementById('btn-lost').onclick = onLost;
-
-    const ctx = document.getElementById('guide-context');
-    if ((step.kind === 'elevator' || step.kind === 'stairs') && step.toFloor) {
-        ctx.hidden = false;
-        document.getElementById('floor-ack-label').textContent = floorAckLabel || `Je suis au niveau ${step.toFloor}`;
-        document.getElementById('btn-floor-ack').onclick = onFloorAck;
-    } else {
-        ctx.hidden = true;
-    }
 }
 
 // Note affichée quand on consulte un autre niveau que celui de l'étape
@@ -479,4 +532,24 @@ export function showResumeBanner({ text, onResume, onEnd }) {
 
 export function hideResumeBanner() {
     document.getElementById('resume-banner').hidden = true;
+}
+
+// ===================================
+// ACCESSIBILITÉ : ANNONCES ET FOCUS
+// ===================================
+
+const TITLE_IDS = { place: 'place-name', origin: 'origin-title', preview: 'preview-title', guide: 'guide-title', lost: 'lost-name', arrived: 'arrived-title' };
+
+// Zone d'annonce (lecteur d'écran) : le texte est réécrit pour être relu même s'il est identique
+export function announce(text) {
+    const el = document.getElementById('sr-status');
+    if (!el) return;
+    el.textContent = '';
+    setTimeout(() => { el.textContent = text; }, 30);
+}
+
+// Le titre du nouvel écran prend le focus : le lecteur d'écran annonce où l'on est
+export function focusScreenTitle(screen) {
+    const el = document.getElementById(TITLE_IDS[screen]);
+    if (el) el.focus({ preventScroll: true });
 }

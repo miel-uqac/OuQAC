@@ -10,7 +10,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    getMapTapAction, getBackTarget, describeLostState, applyNewOrigin, shouldAutoResume
+    getMapTapAction, getBackTarget, describeLostState, applyNewOrigin, shouldAutoResume,
+    getPersistedScreen, getPopAction
 } from '../communaute/js/flow.js';
 
 test('toucher une salle : fiche en exploration, départ à l\'étape d\'origine, ignoré en guidage', () => {
@@ -54,4 +55,23 @@ test('reprise automatique seulement dans la même session du navigateur', () => 
     assert.equal(shouldAutoResume({ hasSavedTrip: true, sameBrowserSession: true }), true);
     assert.equal(shouldAutoResume({ hasSavedTrip: true, sameBrowserSession: false }), false);
     assert.equal(shouldAutoResume({ hasSavedTrip: false, sameBrowserSession: true }), false);
+});
+
+test('recherche d\'un nouveau départ pendant le guidage : le rechargement reprend sur le guidage', () => {
+    assert.equal(getPersistedScreen('origin', 'lost'), 'guide');
+    assert.equal(getPersistedScreen('lost', 'new'), 'guide');
+    assert.equal(getPersistedScreen('preview', 'change', true), 'guide');
+    assert.equal(getPersistedScreen('origin', 'change'), 'preview');
+    assert.equal(getPersistedScreen('preview', 'new', false), 'preview');
+});
+
+test('Retour : accueil quitte, guidage reste, aperçu d\'un nouveau départ reprend le trajet précédent', () => {
+    assert.deepEqual(getPopAction('home'), { type: 'leave' });
+    assert.deepEqual(getPopAction('guide'), { type: 'stay' });
+    assert.deepEqual(getPopAction('arrived'), { type: 'stay' });
+    assert.deepEqual(getPopAction('preview', 'change', true), { type: 'resume-previous' });
+    assert.deepEqual(getPopAction('origin', 'lost', true), { type: 'resume-previous' });
+    assert.deepEqual(getPopAction('preview', 'new', false), { type: 'go', target: 'place' });
+    assert.deepEqual(getPopAction('origin', 'lost', false), { type: 'go', target: 'lost' });
+    assert.deepEqual(getPopAction('place'), { type: 'go', target: 'home' });
 });

@@ -20,6 +20,7 @@
 import { map } from './map.js';
 import { state } from './state.js';
 import { getSegmentStates, getActiveAnchorIndex } from './progress.js';
+import { iconForStep } from './stepGrouper.js';
 
 const SELECTION_PANE_Z = 650;
 const routeGroup = L.layerGroup();
@@ -130,16 +131,23 @@ export function drawRoute({ route, steps, stepIndex, floor, arrowDeg = 0 }) {
     place(nodes[0], icon('<i class="fa-solid fa-circle-dot"></i>', 'pin-start', 34), 'Départ');
     place(nodes[nodes.length - 1], icon('<i class="fa-solid fa-flag-checkered"></i>', 'pin-end', 38), 'Arrivée');
 
-    // Escaliers et ascenseurs réellement empruntés
+    // Escaliers et ascenseurs réellement empruntés : UNE paire de repères par traversée
+    // (plusieurs niveaux d'affilée = un seul pictogramme, qui annonce le niveau d'arrivée final)
     for (let i = 0; i < nodes.length - 1; i++) {
         const a = nodes[i];
         const b = nodes[i + 1];
         if (!a || !b || String(a.userData.floor) === String(b.userData.floor)) continue;
-        const lift = a.userData.type === 'ascenseur' || b.userData.type === 'ascenseur';
+        let end = i + 1;
+        while (end < nodes.length - 1 && nodes[end + 1] && String(nodes[end].userData.floor) !== String(nodes[end + 1].userData.floor)) end++;
+        const first = nodes[i];
+        const last = nodes[end];
+        const run = nodes.slice(i, end + 1);
+        const lift = run.some(n => n && n.userData.type === 'ascenseur');
         const glyph = lift ? 'fa-elevator' : 'fa-stairs';
         const label = lift ? 'Ascenseur' : 'Escaliers';
-        place(a, icon(`<i class="fa-solid ${glyph}"></i><b>${b.userData.floor}</b>`, 'pin-transport', 36), `${label} vers le niveau ${b.userData.floor}`);
-        place(b, icon(`<i class="fa-solid ${glyph}"></i><b>${a.userData.floor}</b>`, 'pin-transport', 36), `${label} depuis le niveau ${a.userData.floor}`);
+        place(first, icon(`<i class="fa-solid ${glyph}"></i><b>${last.userData.floor}</b>`, 'pin-transport', 36), `${label} vers le niveau ${last.userData.floor}`);
+        place(last, icon(`<i class="fa-solid ${glyph}"></i><b>${first.userData.floor}</b>`, 'pin-transport', 36), `${label} depuis le niveau ${first.userData.floor}`);
+        i = end - 1;
     }
 
     // Étape active : anneau + compteur
@@ -147,9 +155,14 @@ export function drawRoute({ route, steps, stepIndex, floor, arrowDeg = 0 }) {
         const anchor = nodes[Math.min(getActiveAnchorIndex(steps, stepIndex), nodes.length - 1)];
         if (anchor && String(anchor.userData.floor) === String(floor)) {
             const chip = `Étape ${stepIndex + 1} sur ${steps.length}`;
+            // Virage : le pictogramme montre le sens du virage, pas le sens de marche
+            const turn = steps[stepIndex].kind === 'turn' ? iconForStep(steps[stepIndex]) : null;
+            const glyph = turn
+                ? `<i class="fa-solid ${turn} active-arrow is-turn"></i>`
+                : `<i class="fa-solid fa-arrow-up active-arrow" style="transform:rotate(${Math.round(arrowDeg)}deg)"></i>`;
             L.marker(anchor.getLatLng(), {
                 // Anneau + flèche : la flèche indique le sens de marche du tronçon (en haut quand la carte suit l'itinéraire)
-                icon: icon(`<span class="active-ring"></span><i class="fa-solid fa-arrow-up active-arrow" style="transform:rotate(${Math.round(arrowDeg)}deg)"></i><span class="step-chip">${chip}</span>`, 'pin-active', 44),
+                icon: icon(`<span class="active-ring"></span>${glyph}<span class="step-chip">${turn ? `${chip} : ${steps[stepIndex].title}` : chip}</span>`, 'pin-active', 44),
                 pane: 'ouqacMarkers', interactive: false, keyboard: false, alt: chip, title: chip, zIndexOffset: 500
             }).addTo(routeGroup);
         }
