@@ -38,7 +38,7 @@
     /* Hauteur visible réelle, tenue à jour par viewport.js (clavier compris) */
     --vvh: 100dvh;
     --vv-top: 0px;
-    --sheet-peek: 5.75rem;
+    --sheet-peek: 5rem;
     --sheet-peek-flow: 10.75rem;
 
     --safe-top: env(safe-area-inset-top, 0px);
@@ -1168,3 +1168,30 @@ h2[tabindex="-1"]:focus { outline: none; }
 .preview-step-detail { display: block; font-size: 0.85em; opacity: 0.8; }
 .preview-step strong { font-weight: 600; }
 .guide-detail[hidden] { display: none; }
+
+/* ==========================================================================
+   Accueil réduit : barre de recherche flottante (reprise de l'ancien design)
+   Pastille blanche à contour vert au-dessus de la carte, sans fiche derrière.
+   Le panneau latéral (grand écran, paysage bas) garde sa mise en page.
+   ========================================================================== */
+
+@media not ((min-width: 720px) or ((orientation: landscape) and (max-height: 520px))) {
+    .sheet.sheet-peek[data-screen="home"] {
+        background: transparent;
+        box-shadow: none;
+        border-radius: 0;
+        overflow: visible;
+        pointer-events: none;
+    }
+    .sheet.sheet-peek[data-screen="home"] .sheet-grab { display: none; }
+    .sheet.sheet-peek[data-screen="home"] .screen-head { padding: 0 0.75rem; pointer-events: auto; }
+    .sheet.sheet-peek[data-screen="home"] .screen { justify-content: flex-end; padding-bottom: max(0.75rem, var(--safe-bottom)); }
+    .sheet.sheet-peek[data-screen="home"] .search-row {
+        background: #ffffff;
+        border: 3px solid var(--accent);
+        border-radius: 999px;
+        padding: 0.4rem 1rem;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+    }
+    .sheet.sheet-peek[data-screen="home"] .search-input { font-size: 1.1rem; padding: 0.4rem 0; }
+}

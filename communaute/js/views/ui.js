@@ -9,6 +9,7 @@
 import { CONFIG } from '../config.js';
 import { iconForStep } from '../stepGrouper.js';
 import { SCREENS } from '../flow.js';
+import { buildingOfNode } from '../../../shared/js/buildings.js';
 import { landmarkGroup, landmarkGroupLabel, publicLabel } from '../../../shared/js/places.js';
 
 // ===================================
@@ -321,6 +322,12 @@ function describeNode(data) {
     else if (data.type === 'ascenseur') parts.push('Ascenseur');
     else if (data.type === 'escalier') parts.push('Escalier');
     if (data.floor !== undefined && data.floor !== '') parts.push(`Niveau ${data.floor}`);
+    // Repères sans nom propre (sorties, passerelles...) : le pavillon les distingue
+    if (data.type !== 'salle' && data.type !== 'wc' && publicLabel(data) && publicLabel(data) !== data.name) {
+        const id = buildingOfNode(CONFIG.PLANS, data);
+        const b = (CONFIG.BUILDINGS || []).find(x => x.id === id);
+        if (b) parts.push(b.name.replace(/^Pavillon\s+/i, ''));
+    }
     if (data.featured) {
         const cat = CONFIG.PLACE_CATEGORIES.find(c => c.id === data.category);
         if (cat) parts.push(cat.label);
