@@ -5,7 +5,7 @@
  * fichiers que le service worker doit télécharger avant de s'installer.
  **/
 self.OUQAC_PRECACHE = {
-    version: 'd199b63b916b',
+    version: 'e604934e8fbc',
     urls: [
         './',
         '../graph/graph.json',
@@ -38,6 +38,7 @@ self.OUQAC_PRECACHE = {
         'js/controllers/nodeController.js',
         'js/controllers/pathController.js',
         'js/controllers/routeController.js',
+        'js/extras.js',
         'js/flow.js',
         'js/main.js',
         'js/map.js',

@@ -1,0 +1,85 @@
+/**
+ * ====================================================================
+ * APPLICATION : OùQAC - Panel Communauté
+ * FICHIER : extras.js
+ * RÔLE : Règles pures des petites aides (durée, lieux récents, position)
+ * ====================================================================
+ * Sans DOM ni Leaflet (testable avec Node, voir tests/extras.test.js).
+ * - durée estimée : distance de marche à vitesse fixe + temps par changement de niveau ;
+ * - lieux récents : liste courte, sans doublon, du plus récent au plus ancien ;
+ * - position : distance au campus pour décider si le recentrage a un sens.
+ * Rien n'est envoyé nulle part : la position ne quitte jamais l'appareil.
+ **/
+
+const EARTH_RADIUS_M = 6371000;
+const WALK_SPEED = 1.2;      // m/s, marche tranquille en intérieur
+const WALK_SPEED_PMR = 1.0;  // m/s, prudent pour le trajet sans escalier
+const ELEVATOR_BASE_S = 40;  // attente + porte
+const ELEVATOR_PER_LEVEL_S = 10;
+const STAIRS_PER_LEVEL_S = 25;
+export const CAMPUS_RADIUS_M = 1200;
+export const MAX_RECENTS = 5;
+
+const toRad = deg => (deg * Math.PI) / 180;
+
+export function haversineMeters(a, b) {
+    const dLat = toRad(b.lat - a.lat);
+    const dLng = toRad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * Longueur de marche d'une suite de points { lat, lng, floor }.
+ * Deux points de niveaux différents (ascenseur, escalier) ne comptent pas : c'est du vertical.
+ */
+export function pathLengthMeters(points) {
+    let total = 0;
+    for (let i = 1; i < points.length; i++) {
+        if (String(points[i].floor) !== String(points[i - 1].floor)) continue;
+        total += haversineMeters(points[i - 1], points[i]);
+    }
+    return total;
+}
+
+/**
+ * Secondes estimées. `transports` : [{ kind: 'elevator'|'stairs', levels }].
+ */
+export function estimateSeconds({ distanceM, transports = [], noStairs = false }) {
+    const speed = noStairs ? WALK_SPEED_PMR : WALK_SPEED;
+    let seconds = Math.max(0, distanceM) / speed;
+    transports.forEach(t => {
+        const levels = Math.max(1, Number(t.levels) || 1);
+        seconds += t.kind === 'elevator' ? ELEVATOR_BASE_S + ELEVATOR_PER_LEVEL_S * levels : STAIRS_PER_LEVEL_S * levels;
+    });
+    return Math.round(seconds);
+}
+
+// "environ 4 min" : arrondi à la minute supérieure, 1 minute au minimum
+export function formatDuration(seconds) {
+    const minutes = Math.max(1, Math.ceil(seconds / 60));
+    if (minutes >= 60) {
+        const h = Math.floor(minutes / 60);
+        const m = minutes % 60;
+        return `environ ${h} h${m ? ` ${m} min` : ''}`;
+    }
+    return `environ ${minutes} min`;
+}
+
+// Ajoute un lieu en tête, sans doublon, borné à `max`
+export function addRecent(list, id, max = MAX_RECENTS) {
+    if (!id) return Array.isArray(list) ? list.slice(0, max) : [];
+    const rest = (Array.isArray(list) ? list : []).filter(x => x !== id);
+    return [id, ...rest].slice(0, max);
+}
+
+// Garde les identifiants encore présents dans le graphe (un lieu supprimé disparaît des récents)
+export function filterRecents(list, existsFn) {
+    return (Array.isArray(list) ? list : []).filter(id => typeof id === 'string' && existsFn(id)).slice(0, MAX_RECENTS);
+}
+
+// La position est-elle sur le campus ? Sinon un recentrage serait trompeur.
+export function isOnCampus(position, campus, radiusM = CAMPUS_RADIUS_M) {
+    if (!position || !campus) return false;
+    return haversineMeters(position, campus) <= radiusM;
+}

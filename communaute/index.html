@@ -51,6 +51,37 @@
             <i class="fa-solid fa-compass" aria-hidden="true"></i>
         </button>
 
+        <!-- Aides : ma position (recentrage), comment ça marche -->
+        <button type="button" id="btn-locate" class="map-fab map-fab-locate" aria-label="Centrer la carte sur ma position">
+            <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
+        </button>
+        <button type="button" id="btn-help" class="map-fab map-fab-help" aria-label="Comment ça marche" aria-haspopup="dialog">
+            <i class="fa-solid fa-question" aria-hidden="true"></i>
+        </button>
+
+        <dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
+            <h2 id="help-title">Comment ça marche</h2>
+            <dl class="help-list">
+                <dt>Chercher</dt>
+                <dd>Tape un numéro de salle (par exemple V2-1450) ou un mot-clé. Sans rien taper, les lieux récents et courants sont proposés.</dd>
+                <dt>Se rendre quelque part</dt>
+                <dd>Ouvre la fiche d'un lieu, choisis « Y aller », puis ton départ. Le guidage avance étape par étape : tu confirmes chaque étape, rien ne dépend d'un signal de localisation.</dd>
+                <dt>Sans escalier</dt>
+                <dd>Dans l'aperçu, coche « Sans escalier (PMR) » pour éviter les escaliers d'après les liaisons connues. Cela ne garantit pas une accessibilité complète.</dd>
+                <dt>Je me suis perdu</dt>
+                <dd>Le bouton te ramène à ton dernier repère confirmé. Tu peux reprendre le guidage ou choisir un autre départ sans perdre ton trajet.</dd>
+                <dt>Sans réseau</dt>
+                <dd>Après la préparation hors ligne (indiquée en haut), la carte, la recherche et les trajets fonctionnent sans connexion.</dd>
+                <dt>Ma position</dt>
+                <dd>Le bouton de position ne sert qu'à recentrer la carte, et seulement sur le campus. Elle reste sur ton appareil et n'est jamais envoyée.</dd>
+                <dt>Durée</dt>
+                <dd>La durée affichée est une estimation de marche tranquille, avec un temps par changement de niveau.</dd>
+                <dt>Vibrations</dt>
+                <dd>Une courte vibration marque chaque étape si ton appareil la permet (non disponible sur iPhone). Elle se désactive dans l'aperçu du trajet.</dd>
+            </dl>
+            <form method="dialog"><button type="submit" class="btn btn-primary btn-wide" id="help-close">Fermer</button></form>
+        </dialog>
+
         <!-- Overlay chargement -->
         <div id="loading-overlay" class="loading-overlay" hidden>
             <div class="loading-spinner" aria-hidden="true"></div>
@@ -175,6 +206,10 @@
                             <label class="toggle-row" for="pref-no-stairs">
                                 <input type="checkbox" id="pref-no-stairs" aria-describedby="pmr-note"/>
                                 <span class="toggle-label"><i class="fa-solid fa-wheelchair-move" aria-hidden="true"></i> Sans escalier (PMR)</span>
+                            </label>
+                            <label class="toggle-row" for="pref-vibrate">
+                                <input type="checkbox" id="pref-vibrate"/>
+                                <span class="toggle-label"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Vibrer à chaque étape</span>
                             </label>
                             <p class="pref-note" id="pmr-note">Évite les escaliers d'après les liaisons connues. Cela ne garantit pas une accessibilité complète du trajet.</p>
                         </div>

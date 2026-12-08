@@ -22,9 +22,26 @@ export function bindViewport(onChange = () => {}) {
     const vv = window.visualViewport;
     let frame = 0;
 
+    // PWA installée (iOS) : visualViewport.height omet parfois la zone sous la barre d'accueil, d'où
+    // une bande blanche en bas. 100lvh donne la hauteur plein écran ; on la prend tant qu'aucun
+    // clavier n'est ouvert (écart faible avec la zone visible).
+    const standalone = window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    let probe = null;
+    if (standalone) {
+        probe = document.createElement('div');
+        probe.setAttribute('aria-hidden', 'true');
+        probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:100lvh;visibility:hidden;pointer-events:none';
+        document.body.appendChild(probe);
+    }
+
     const apply = () => {
         frame = 0;
-        const height = Math.round(vv ? vv.height : window.innerHeight);
+        let height = Math.round(vv ? vv.height : window.innerHeight);
+        if (probe) {
+            const full = probe.offsetHeight;
+            if (full > height && full - height < 120) height = full;
+        }
         const top = Math.round(vv ? vv.offsetTop : 0);
         root.style.setProperty('--vvh', `${height}px`);
         root.style.setProperty('--vv-top', `${top}px`);

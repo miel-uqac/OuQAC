@@ -24,3 +24,11 @@ Troisième passe sur la PWA publique (`communaute/`).
 ## Accessibilité
 - Zone `role="status"` annonçant chaque étape ; le titre du nouvel écran prend le focus.
 - Menus pavillon et niveau : Entrée ouvre et place le focus, flèches, Début, Fin, Échap (focus rendu au bouton).
+
+## Petites aides (quatrième passe)
+- **Fond de page :** la teinte de la carte (`#e9edf2`) remplace le blanc, et en PWA installée `viewport.js` prend la hauteur plein écran (`100lvh`) tant qu'aucun clavier n'est ouvert, pour supprimer la bande sous la barre d'accueil d'iOS.
+- **Ma position** : recentre la carte et dessine un point approximatif, seulement dans un rayon de 1,2 km du campus. Elle ne sert jamais au guidage et n'est jamais envoyée.
+- **Récents :** cinq derniers lieux guidés, locaux (`ouqac.recents.v1`), effaçables.
+- **Durée :** `extras.js`, marche à 1,2 m/s (1,0 m/s sans escalier) plus 40 s + 10 s par niveau en ascenseur ou 25 s par niveau en escalier.
+- **Vibration :** `navigator.vibrate` à chaque étape et à l'arrivée, désactivable dans l'aperçu ; non disponible sur iPhone.
+- **Comment ça marche :** boîte de dialogue native (`<dialog>`), fermable avec Échap, focus rendu au bouton « ? ».

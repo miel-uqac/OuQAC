@@ -1,0 +1,73 @@
+/**
+ * ====================================================================
+ * APPLICATION : OuQAC - Tests
+ * FICHIER : extras.test.js
+ * RÔLE : Durée estimée, lieux récents et position sur le campus
+ * ====================================================================
+ **/
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+    haversineMeters, pathLengthMeters, estimateSeconds, formatDuration,
+    addRecent, filterRecents, isOnCampus, MAX_RECENTS
+} from '../communaute/js/extras.js';
+
+test('haversine : 0,001 degré de latitude vaut environ 111 m', () => {
+    const d = haversineMeters({ lat: 48.42, lng: -71.05 }, { lat: 48.421, lng: -71.05 });
+    assert.ok(d > 105 && d < 117);
+});
+
+test('longueur de marche : le vertical entre deux niveaux ne compte pas', () => {
+    const points = [
+        { lat: 48.42, lng: -71.05, floor: '2' },
+        { lat: 48.421, lng: -71.05, floor: '2' },
+        { lat: 48.421, lng: -71.05, floor: '3' },
+        { lat: 48.422, lng: -71.05, floor: '3' }
+    ];
+    const total = pathLengthMeters(points);
+    assert.ok(total > 205 && total < 235);
+});
+
+test('durée : le trajet sans escalier compte une marche plus lente et un ascenseur', () => {
+    const normal = estimateSeconds({ distanceM: 120, transports: [] });
+    const pmr = estimateSeconds({ distanceM: 120, transports: [], noStairs: true });
+    assert.equal(normal, 100);
+    assert.equal(pmr, 120);
+    const withLift = estimateSeconds({ distanceM: 120, transports: [{ kind: 'elevator', levels: 2 }] });
+    assert.equal(withLift, 100 + 40 + 20);
+    const withStairs = estimateSeconds({ distanceM: 0, transports: [{ kind: 'stairs', levels: 1 }] });
+    assert.equal(withStairs, 25);
+});
+
+test('durée affichée : minute supérieure, une minute minimum, heures au-delà de 60', () => {
+    assert.equal(formatDuration(10), 'environ 1 min');
+    assert.equal(formatDuration(61), 'environ 2 min');
+    assert.equal(formatDuration(240), 'environ 4 min');
+    assert.equal(formatDuration(3600), 'environ 1 h');
+    assert.equal(formatDuration(3900), 'environ 1 h 5 min');
+});
+
+test('récents : plus récent en tête, sans doublon, borné', () => {
+    let list = [];
+    ['a', 'b', 'c'].forEach(id => { list = addRecent(list, id); });
+    assert.deepEqual(list, ['c', 'b', 'a']);
+    list = addRecent(list, 'a');
+    assert.deepEqual(list, ['a', 'c', 'b']);
+    for (let i = 0; i < 10; i++) list = addRecent(list, `x${i}`);
+    assert.equal(list.length, MAX_RECENTS);
+    assert.equal(list[0], 'x9');
+    assert.deepEqual(addRecent(['a'], ''), ['a']);
+});
+
+test('récents : un lieu disparu du graphe est retiré', () => {
+    assert.deepEqual(filterRecents(['a', 'b', 3, 'c'], id => id !== 'b'), ['a', 'c']);
+    assert.deepEqual(filterRecents(null, () => true), []);
+});
+
+test('position : sur le campus dans un rayon de 1,2 km, sinon hors campus', () => {
+    const campus = { lat: 48.4204, lng: -71.0526 };
+    assert.equal(isOnCampus({ lat: 48.4210, lng: -71.0520 }, campus), true);
+    assert.equal(isOnCampus({ lat: 48.5, lng: -71.0 }, campus), false);
+    assert.equal(isOnCampus(null, campus), false);
+});

@@ -34,7 +34,8 @@ import { getMapTapAction, describeLostState, applyNewOrigin, shouldAutoResume, g
 import { getSuggestedPlaces, matchesSearch, isSearchable, isLandmark } from '../../shared/js/places.js';
 import { getBuildings, getBuildingFloors, getFloorAvailability, buildingOfNode, buildingAtPoint, nearestBuilding, planPolygon } from '../../shared/js/buildings.js';
 import { parseDestinationParams, findNodeByName } from '../../shared/js/links.js';
-import { loadSession, saveSession, clearSession } from './persistence.js';
+import { loadSession, saveSession, clearSession, loadRecents, saveRecents, loadPrefs, savePrefs } from './persistence.js';
+import { pathLengthMeters, estimateSeconds, formatDuration, addRecent, filterRecents, isOnCampus } from './extras.js';
 
 const LEVEL_BY_SCREEN = { home: 'peek', place: 'peek', origin: 'mid', preview: 'mid', guide: 'mid', lost: 'mid', arrived: 'peek' };
 const TAB_FLAG = 'ouqac.tab';
@@ -224,6 +225,46 @@ document.addEventListener('DOMContentLoaded', () => {
         frame('step');
     });
 
+    // Ma position : recentrage seulement, jamais une source de guidage (position approximative, rien n'est envoyé)
+    let locateLayer = null;
+    let locateTimer = 0;
+    document.getElementById('btn-locate').addEventListener('click', () => {
+        if (!navigator.geolocation) {
+            UI.showToast('La position n\'est pas disponible sur cet appareil.', 'warning');
+            return;
+        }
+        UI.showToast('Recherche de ta position…');
+        navigator.geolocation.getCurrentPosition(pos => {
+            const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            const campus = { lat: CONFIG.UQAC_COORDS[0], lng: CONFIG.UQAC_COORDS[1] };
+            if (!isOnCampus(here, campus)) {
+                UI.showToast('Tu sembles hors du campus : la carte reste en place.', 'warning');
+                return;
+            }
+            if (locateLayer) map.removeLayer(locateLayer);
+            locateLayer = L.layerGroup([
+                L.circle([here.lat, here.lng], { radius: Math.min(pos.coords.accuracy || 20, 80), color: '#1b5fd1', weight: 1, fillOpacity: 0.12, interactive: false }),
+                L.marker([here.lat, here.lng], { icon: L.divIcon({ className: 'locate-dot', iconSize: [16, 16] }), interactive: false, keyboard: false })
+            ]).addTo(map);
+            clearTimeout(locateTimer);
+            locateTimer = setTimeout(() => { if (locateLayer) { map.removeLayer(locateLayer); locateLayer = null; } }, 60000);
+            const near = nearestBuilding(CONFIG.PLANS, here);
+            if (near) setBuilding(near);
+            focusOn(L.latLng(here.lat, here.lng), { zoom: 19 });
+            UI.announce('Carte centrée sur ta position approximative.');
+            UI.showToast('Position approximative, à utiliser comme repère visuel.');
+        }, error => {
+            UI.showToast(error && error.code === 1 ? 'Position refusée : autorise-la dans les réglages du navigateur.' : 'Position introuvable pour le moment.', 'warning');
+        }, { enableHighAccuracy: true, timeout: 9000, maximumAge: 2000 });
+    });
+
+    const helpDialog = document.getElementById('help-dialog');
+    document.getElementById('btn-help').addEventListener('click', () => {
+        if (typeof helpDialog.showModal === 'function') helpDialog.showModal();
+        else helpDialog.setAttribute('open', '');
+    });
+    helpDialog.addEventListener('close', () => document.getElementById('btn-help').focus());
+
     UI.bindMenuKeys();
     document.getElementById('btn-building-picker').addEventListener('click', () => UI.toggleMenu('building'));
     document.getElementById('btn-floor-picker').addEventListener('click', () => UI.toggleMenu('floor'));
@@ -241,6 +282,8 @@ document.addEventListener('DOMContentLoaded', () => {
         state.screen = screen;
         if (screen !== 'guide') setRotation(0);
         document.getElementById('btn-follow').hidden = screen !== 'guide';
+        // Pendant le guidage, la carte reste dégagée : l'aide revient dès la fin du trajet
+        document.getElementById('btn-help').hidden = screen === 'guide' || screen === 'lost';
         UI.showScreen(screen);
         sheet.setLevel(level || LEVEL_BY_SCREEN[screen]);
         redraw();
@@ -331,12 +374,38 @@ document.addEventListener('DOMContentLoaded', () => {
     const resultsBox = document.getElementById('results');
     const resultsScroll = document.getElementById('results-scroll');
 
+    // Lieux récents et préférences d'aide, gardés sur l'appareil seulement
+    let recentIds = loadRecents();
+    const prefs = loadPrefs();
+
+    function recentsData() {
+        return filterRecents(recentIds, id => Boolean(nodeById(id))).map(id => dataOf(nodeById(id)));
+    }
+
+    function rememberDestination(node) {
+        if (!node) return;
+        recentIds = addRecent(recentIds, node.userData.id);
+        saveRecents(recentIds);
+    }
+
+    // Vibration brève (là où le navigateur la permet) ; jamais une condition pour comprendre l'étape
+    function buzz(pattern) {
+        if (prefs.vibrate && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+    }
+
     function renderHomeResults(query) {
         const q = (query || '').trim();
         searchClear.hidden = q === '';
         if (q === '') {
             // Champ vide ou vidé : on retrouve toujours les lieux courants
-            UI.renderSuggestions(resultsBox, getSuggestedPlaces(nodesData()), pickFromSearch);
+            UI.renderSuggestions(resultsBox, getSuggestedPlaces(nodesData()), pickFromSearch, {
+                recents: recentsData(),
+                onClearRecents: () => {
+                    recentIds = [];
+                    saveRecents(recentIds);
+                    renderHomeResults(searchInput.value);
+                }
+            });
             return;
         }
         const matches = nodesData().filter(d => d && isSearchable(d) && matchesSearch(d, q)).slice(0, 50);
@@ -508,6 +577,16 @@ document.addEventListener('DOMContentLoaded', () => {
         state.groupedSteps = groupSteps(RouteCtrl.generateItinerarySteps(route), route.paths.length);
     }
 
+    // Durée de marche estimée : longueur réelle des segments + temps par changement de niveau
+    function estimateTripText() {
+        if (!state.activeRoute) return '';
+        const points = state.activeRoute.nodes.map(nodeById).filter(Boolean).map(n => ({ lat: n.getLatLng().lat, lng: n.getLatLng().lng, floor: n.userData.floor }));
+        const transports = state.groupedSteps
+            .filter(step => step.kind === 'elevator' || step.kind === 'stairs')
+            .map(step => ({ kind: step.kind, levels: Math.abs(Number(step.toFloor) - Number(step.fromFloor)) || 1 }));
+        return formatDuration(estimateSeconds({ distanceM: pathLengthMeters(points), transports, noStairs: state.noStairs }));
+    }
+
     function openPreview() {
         const startData = dataOf(state.startNode);
         const endData = dataOf(state.endNode);
@@ -515,6 +594,11 @@ document.addEventListener('DOMContentLoaded', () => {
             onBack: uiBack,
             onStart: startGuide,
             onSameEnd: endTrip,
+            onToggleVibrate: value => {
+                prefs.vibrate = !!value;
+                savePrefs(prefs);
+                if (value) buzz(20);
+            },
             onResumePrevious: state.previousTrip ? resumePreviousTrip : null,
             onToggleNoStairs: value => {
                 state.noStairs = !!value;
@@ -558,7 +642,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setBuilding(buildingOfNode(CONFIG.PLANS, startData));
         setFloor(startData.floor);
         UI.updateFloorChip(String(startData.floor));
-        UI.renderPreview({ ...base, groupedSteps: state.groupedSteps, mode: 'ok', warning: null }, handlers);
+        UI.renderPreview({ ...base, groupedSteps: state.groupedSteps, mode: 'ok', warning: null, durationText: estimateTripText(), vibrate: prefs.vibrate }, handlers);
         renderPreviewFloors();
         goTo('preview');
         frame('route-all');
@@ -579,6 +663,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function startGuide() {
         if (!state.groupedSteps || state.groupedSteps.length === 0) return;
         state.previousTrip = null;
+        rememberDestination(state.endNode);
         state.stepIndex = 0;
         goTo('guide');
         renderCurrentStep();
@@ -643,6 +728,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function nextStep() {
         if (state.stepIndex < state.groupedSteps.length - 1) {
             state.stepIndex++;
+            buzz(20);
             renderCurrentStep();
         }
     }
@@ -690,6 +776,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ARRIVÉE ET FIN DE TRAJET
     // ----------------------------------------------------------------
     function openArrived() {
+        buzz([60, 40, 60]);
         UI.renderArrived(dataOf(state.endNode), { onEnd: endTrip });
         goTo('arrived');
         frame('campus');

@@ -247,7 +247,7 @@ export function renderResults(container, nodesData, { onPick, emptyHint = null }
 }
 
 // Recherche vide : lieux courants (ou, à défaut, repères nommés du graphe). Jamais "Aucun résultat".
-export function renderSuggestions(container, suggestion, onPick) {
+export function renderSuggestions(container, suggestion, onPick, { recents = [], onClearRecents = null } = {}) {
     container.innerHTML = '';
     const { source, places } = suggestion;
     if (places.length === 0) {
@@ -256,6 +256,25 @@ export function renderSuggestions(container, suggestion, onPick) {
         note.textContent = 'Tape un numéro de salle (par exemple V2-1450) ou un mot-clé.';
         container.appendChild(note);
         return;
+    }
+    if (recents.length > 0) {
+        const head = document.createElement('div');
+        head.className = 'recents-head';
+        const rt = document.createElement('h3');
+        rt.className = 'results-title';
+        rt.textContent = 'Récents';
+        head.appendChild(rt);
+        if (onClearRecents) {
+            const clear = document.createElement('button');
+            clear.type = 'button';
+            clear.className = 'recents-clear';
+            clear.textContent = 'Effacer';
+            clear.setAttribute('aria-label', 'Effacer les lieux récents');
+            clear.addEventListener('click', onClearRecents);
+            head.appendChild(clear);
+        }
+        container.appendChild(head);
+        recents.forEach(data => container.appendChild(renderResultItem(data, onPick)));
     }
     const title = document.createElement('h3');
     title.className = 'results-title';
@@ -388,7 +407,7 @@ export function renderPlaceCard(node, { onClose, onGo }) {
  * mode : 'ok' (trajet calculé), 'noroute' (aucun chemin), 'same' (départ = destination).
  * Les actions de pied de fiche suivent le mode : démarrer seulement si le trajet existe.
  */
-export function renderPreview({ origin, destination, groupedSteps, warning, noStairs, mode }, handlers) {
+export function renderPreview({ origin, destination, groupedSteps, warning, noStairs, mode, durationText, vibrate }, handlers) {
     document.getElementById('preview-from').textContent = origin ? origin.name : '—';
     document.getElementById('preview-to').textContent = destination ? destination.name : '—';
 
@@ -397,6 +416,7 @@ export function renderPreview({ origin, destination, groupedSteps, warning, noSt
     if (groupedSteps && groupedSteps.length) {
         const floors = new Set(groupedSteps.map(s => s.toFloor || (s.node && s.node.userData ? s.node.userData.floor : null)).filter(Boolean));
         stats.appendChild(chip('fa-shoe-prints', `${groupedSteps.length} étapes`));
+        if (durationText) stats.appendChild(chip('fa-clock', durationText));
         if (floors.size > 1) stats.appendChild(chip('fa-layer-group', `${floors.size} niveaux`));
         if (groupedSteps.some(s => s.kind === 'stairs')) stats.appendChild(chip('fa-stairs', 'Escaliers'));
         else if (groupedSteps.some(s => s.kind === 'elevator')) stats.appendChild(chip('fa-elevator', 'Ascenseur'));
@@ -405,6 +425,9 @@ export function renderPreview({ origin, destination, groupedSteps, warning, noSt
     const toggle = document.getElementById('pref-no-stairs');
     toggle.checked = !!noStairs;
     toggle.onchange = () => handlers.onToggleNoStairs(toggle.checked);
+    const vib = document.getElementById('pref-vibrate');
+    vib.checked = vibrate !== false;
+    vib.onchange = () => handlers.onToggleVibrate && handlers.onToggleVibrate(vib.checked);
 
     const stepsBox = document.getElementById('preview-steps');
     stepsBox.innerHTML = '';

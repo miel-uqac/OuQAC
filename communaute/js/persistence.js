@@ -68,3 +68,48 @@ export function clearSession() {
         // ignore
     }
 }
+
+// ----------------------------------------------------------------
+// Lieux récents et préférences d'aide (locaux à l'appareil, jamais envoyés)
+// ----------------------------------------------------------------
+const RECENTS_KEY = 'ouqac.recents.v1';
+const PREFS_KEY = 'ouqac.prefs.v1';
+
+export function loadRecents() {
+    const storage = readStorage();
+    if (!storage) return [];
+    try {
+        const data = JSON.parse(storage.getItem(RECENTS_KEY) || '[]');
+        return Array.isArray(data) ? data.filter(x => typeof x === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+export function saveRecents(list) {
+    const storage = readStorage();
+    if (!storage) return;
+    try {
+        storage.setItem(RECENTS_KEY, JSON.stringify(list));
+    } catch { /* ignoré */ }
+}
+
+export function loadPrefs() {
+    const storage = readStorage();
+    const defaults = { vibrate: true };
+    if (!storage) return defaults;
+    try {
+        const data = JSON.parse(storage.getItem(PREFS_KEY) || '{}');
+        return { ...defaults, ...(data && typeof data === 'object' ? data : {}) };
+    } catch {
+        return defaults;
+    }
+}
+
+export function savePrefs(prefs) {
+    const storage = readStorage();
+    if (!storage) return;
+    try {
+        storage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch { /* ignoré */ }
+}
