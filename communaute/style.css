@@ -184,7 +184,7 @@ h1, h2, h3, h4, p { margin: 0; }
     top: 0;
     left: 0;
     right: 0;
-    padding: calc(var(--safe-top) + 0.5rem) calc(var(--safe-right) + 0.75rem) 0 calc(var(--safe-left) + 0.75rem);
+    padding: calc(var(--safe-top) + 1.25rem) calc(var(--safe-right) + 0.75rem) 0 calc(var(--safe-left) + 0.75rem);
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
@@ -1036,7 +1036,7 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
 
 .app-message {
     position: absolute;
-    top: calc(var(--safe-top) + 4.6rem);
+    top: calc(var(--safe-top) + 5.35rem);
     left: 50%;
     transform: translateX(-50%);
     background: var(--inverse);
@@ -1135,7 +1135,7 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
 .map-fab {
     position: absolute;
     right: calc(var(--safe-right) + 0.75rem);
-    top: calc(var(--safe-top) + 3.6rem);
+    top: calc(var(--safe-top) + 4.35rem);
     z-index: 500;
     width: 2.75rem;
     height: 2.75rem;
@@ -1149,7 +1149,7 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
 .map-fab[aria-pressed="true"] { background: var(--accent); color: #ffffff; }
 
 @media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
-    .map-fab { top: calc(var(--safe-top) + 3.6rem); }
+    .map-fab { top: calc(var(--safe-top) + 4.35rem); }
 }
 
 .sr-only {
@@ -1200,12 +1200,12 @@ h2[tabindex="-1"]:focus { outline: none; }
 }
 
 /* Aides : position et "Comment ça marche" */
-.map-fab-locate { top: calc(var(--safe-top) + 6.6rem); }
-.map-fab-help { right: auto; left: calc(var(--safe-left) + 0.75rem); top: calc(var(--safe-top) + 3.6rem); }
+.map-fab-locate { top: calc(var(--safe-top) + 7.35rem); }
+.map-fab-help { right: auto; left: calc(var(--safe-left) + 0.75rem); top: calc(var(--safe-top) + 4.35rem); }
 .map-fab:active { transform: scale(0.96); }
 @media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
-    .map-fab-locate { top: calc(var(--safe-top) + 6.6rem); }
-    .map-fab-help { left: calc(var(--safe-left) + min(24rem, 46vw) + 1.5rem); top: calc(var(--safe-top) + 3.6rem); }
+    .map-fab-locate { top: calc(var(--safe-top) + 7.35rem); }
+    .map-fab-help { left: calc(var(--safe-left) + min(24rem, 46vw) + 1.5rem); top: calc(var(--safe-top) + 4.35rem); }
 }
 
 .help-dialog {
@@ -1288,11 +1288,11 @@ html[data-theme="dark"][data-contrast="more"] { --ink: #ffffff; --ink-2: #ffffff
 
 /* Messages courts en haut, sous la barre : ils ne couvrent plus les boutons de la fiche */
 .toast-container {
-    top: calc(var(--safe-top) + 4.6rem);
+    top: calc(var(--safe-top) + 5.35rem);
     bottom: auto;
 }
 @media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
-    .toast-container { top: calc(var(--safe-top) + 4.6rem); bottom: auto; }
+    .toast-container { top: calc(var(--safe-top) + 5.35rem); bottom: auto; }
 }
 
 /* Réglages dans l'aide */
