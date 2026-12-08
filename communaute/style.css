@@ -189,7 +189,7 @@ h1, h2, h3, h4, p { margin: 0; }
     justify-content: space-between;
     align-items: flex-start;
     gap: 0.5rem;
-    z-index: 500;
+    z-index: 580;
     pointer-events: none;
 }
 
@@ -385,7 +385,7 @@ h1, h2, h3, h4, p { margin: 0; }
     z-index: 600;
     display: flex;
     flex-direction: column;
-    transition: height 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: height 0.34s cubic-bezier(0.22, 0.7, 0.2, 1);
     max-height: var(--sheet-max);
     overflow: hidden;
     padding-bottom: 0;
@@ -1316,3 +1316,14 @@ html[data-theme="dark"][data-contrast="more"] { --ink: #ffffff; --ink-2: #ffffff
 .step-big-actions .btn-clear { background: transparent; color: #ffffff; border: 2px solid #ffffff; }
 .guide-expand { background: rgba(255,255,255,0.18); border: none; color: #ffffff; width: 2.75rem; height: 2.75rem; border-radius: 0.75rem; flex-shrink: 0; font-size: 1.1rem; }
 .help-sub { margin: 1rem 0 0.4rem; font-size: 1rem; }
+
+/* Bouton réglages : petit, sous le pavillon ; les menus du haut passent au-dessus */
+.map-fab-help { width: 2.4rem; height: 2.4rem; font-size: 0.95rem; }
+.help-details { margin-bottom: 0.5rem; }
+.help-details summary { font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; }
+
+/* Clavier ouvert (zone visible basse) : le niveau moyen occupe déjà tout l'espace utile, sans second saut */
+html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
+.help-details summary::after { content: "+"; margin-left: auto; font-size: 1.4rem; font-weight: 400; }
+.help-details[open] summary::after { content: "\2212"; }
+.help-details summary::-webkit-details-marker { display: none; }

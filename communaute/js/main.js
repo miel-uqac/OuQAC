@@ -285,6 +285,15 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    const setVibrate = document.getElementById('set-vibrate');
+    setVibrate.checked = prefs.vibrate !== false;
+    setVibrate.addEventListener('change', () => {
+        prefs.vibrate = setVibrate.checked;
+        savePrefs(prefs);
+        if (setVibrate.checked) buzz(20);
+    });
+    document.getElementById('btn-help').addEventListener('click', () => { setVibrate.checked = prefs.vibrate !== false; });
+
     // Signalement : message prêt à coller, copié dans le presse-papiers
     document.getElementById('btn-report').addEventListener('click', async () => {
         const step = state.groupedSteps[state.stepIndex];
@@ -542,7 +551,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     searchInput.addEventListener('focus', () => {
-        sheet.setLevel('full');
+        // Niveau moyen : la fiche ne monte plus jusqu'en haut d'un coup (le clavier réduit déjà la zone visible)
+        sheet.setLevel('mid');
         // Niveau ou pavillon ont pu changer depuis le dernier affichage : on recalcule le plus proche
         if (searchInput.value.trim() === '') renderHomeResults('');
     });
@@ -658,7 +668,7 @@ document.addEventListener('DOMContentLoaded', () => {
         goTo('origin');
     }
 
-    originInput.addEventListener('focus', () => sheet.setLevel('full'));
+    originInput.addEventListener('focus', () => sheet.setLevel('mid'));
     originInput.addEventListener('input', () => renderOriginResults(originInput.value));
     originClear.addEventListener('click', () => {
         originInput.value = '';
