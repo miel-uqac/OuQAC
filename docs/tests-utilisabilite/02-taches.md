@@ -141,11 +141,12 @@ La tâche mesure donc la découvrabilité de ce choix.
 
 ### Données utilisées (à écrire dans le rapport)
 
-Le graphe de la branche (`graph/graph.json`, 83 nœuds et 90 chemins) fusionne
-celui de la PR #14 et l'ancien graphe du niveau 1, qui contient les 3 chemins
+Le graphe de la branche (`graph/graph.json`, 223 nœuds et 237 chemins) reprend
+celui de la PR #16 (Nicolas) et y ajoute les éléments extérieurs de l'ancien
+graphe : sorties P1 et V1, rue, salles V1-1010 et V1-1260, et les 3 chemins
 extérieurs (V1-Ext-Sortie-1 / V1-Rue-1, V1-Rue-1 / P1-Rue-1, P1-Sortie-1 /
-P1-Rue-1). Sans eux, choisir « Extérieur » ne change aucun itinéraire (c'était
-le cas avec le graphe de la PR #14 seul). Vérifié le 2026-12-07 : de P2-1 à
+P1-Rue-1). Sans eux, choisir « Extérieur » ne change aucun itinéraire (c'est
+le cas avec le graphe de la PR #16 seul). Vérifié le 2026-12-07 : de P2-1 à
 V2-1450, « Intérieur » passe par la passerelle (aucun chemin extérieur) et
 « Extérieur » passe par la rue (3 chemins extérieurs). Le participant voit donc
 une vraie différence après son choix.

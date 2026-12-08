@@ -71,8 +71,9 @@ export const tasks = [
         title: "Passer par l'extérieur",
         scenario: "Il fait très beau. Vous allez du local P2-1 au local V2-1450 et, si c'est possible, vous préférez passer par l'extérieur.",
         timeoutMs: 90_000,
-        // Le critère mesure le choix « Extérieur » + un itinéraire lancé. Le graphe
-        // actuel n'a aucun chemin extérieur : l'itinéraire ne change pas (voir 02-taches.md).
+        // Le critère mesure le choix « Extérieur » + un itinéraire lancé. Le graphe a
+        // 3 chemins extérieurs : « Intérieur » passe par la passerelle, « Extérieur »
+        // sort par P1-Sortie-1 et longe la rue jusqu'à V1 (voir 02-taches.md).
         check: (s) =>
             s.routePrefEnvironment === 'outdoor' &&
             nodeName(s.startNode) === 'P2-1' &&
