@@ -114,7 +114,7 @@ h1, h2, h3, h4, p { margin: 0; }
 
 
 /* Repères du trajet : forme + pictogramme, pas seulement la couleur */
-.mk { rotate: calc(var(--map-rot, 0deg) * -1); transition: rotate 0.4s ease; }
+.mk { rotate: calc(var(--map-rot, 0deg) * -1); transition: rotate var(--rot-time, 0.9s) cubic-bezier(0.45, 0, 0.25, 1); }
 .mk > i, .mk > b { display: flex; align-items: center; justify-content: center; }
 
 .pin-start, .pin-end, .pin-origin, .pin-transport {
@@ -142,7 +142,7 @@ h1, h2, h3, h4, p { margin: 0; }
     inset: 0;
     font-size: 1.3rem;
     color: var(--route);
-    transition: transform 0.4s ease;
+    transition: transform var(--rot-time, 0.9s) cubic-bezier(0.45, 0, 0.25, 1);
 }
 .active-ring {
     position: absolute;
@@ -385,7 +385,7 @@ h1, h2, h3, h4, p { margin: 0; }
     transition: height 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
     max-height: var(--sheet-max);
     overflow: hidden;
-    padding-bottom: var(--safe-bottom);
+    padding-bottom: 0;
 }
 
 .sheet.sheet-peek { height: min(var(--sheet-peek), var(--sheet-max)); }
@@ -402,7 +402,7 @@ h1, h2, h3, h4, p { margin: 0; }
 html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.25rem); }
 
 .sheet.sheet-peek[data-screen="home"] .screen-scroll { display: none; }
-.sheet.sheet-peek[data-screen="home"] .screen { padding-bottom: 0.75rem; }
+.sheet.sheet-peek[data-screen="home"] .screen { padding-bottom: max(0.5rem, calc(var(--safe-bottom) * 0.5)); }
 
 .sheet-grab {
     flex: 0 0 auto;
@@ -466,7 +466,8 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    padding: 0.5rem 0 0.75rem;
+    /* Les boutons descendent jusqu'au bas ; seule la moitié de la zone sûre (barre d'accueil) est réservée */
+    padding: 0.5rem 0 max(0.4rem, calc(var(--safe-bottom) * 0.5));
     background: #ffffff;
     border-top: 1px solid var(--line);
 }
@@ -1126,7 +1127,7 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
    Les repères sont contre-tournés (.mk) pour rester droits.
    ========================================================================== */
 
-#map.is-rotated { transition: transform 0.5s ease; transform-origin: 50% 50%; }
+#map.is-rotated { transition: transform var(--rot-time, 0.9s) cubic-bezier(0.45, 0, 0.25, 1); transform-origin: 50% 50%; will-change: transform; backface-visibility: hidden; }
 
 .map-fab {
     position: absolute;

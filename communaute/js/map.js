@@ -38,6 +38,7 @@ export function isSidePanel() {
 // aucun coin vide. Pendant la rotation les gestes sont coupés (ils suivraient les axes
 // de l'écran et non ceux de la carte) ; le bouton boussole rend la main.
 let rotation = 0;
+const PAN_SECONDS = 0.9; // durée commune du glissement et de la rotation (voir --rot-time dans style.css)
 
 export function getRotation() {
     return rotation;
@@ -48,6 +49,8 @@ export function setRotation(deg, force = false) {
     const app = document.getElementById('app');
     const next = Math.round(deg * 10) / 10;
     if (!force && next === rotation && (next === 0) === !mapEl.classList.contains('is-rotated')) return;
+    const entering = rotation === 0 && next !== 0;
+    const leaving = rotation !== 0 && next === 0;
     rotation = next;
     const root = document.documentElement;
     root.style.setProperty('--map-rot', `${rotation}deg`);
@@ -66,7 +69,8 @@ export function setRotation(deg, force = false) {
         });
         ['dragging', 'touchZoom', 'scrollWheelZoom', 'doubleClickZoom', 'boxZoom'].forEach(h2 => map[h2] && map[h2].disable());
     }
-    map.invalidateSize({ pan: false });
+    // La taille du conteneur ne change qu'en entrant ou sortant de la rotation (ou sur demande) : pas à chaque angle
+    if (force || entering || leaving) map.invalidateSize({ pan: false });
 }
 
 /**
@@ -112,8 +116,11 @@ export function focusOn(latlng, { zoom = 20, animate = true } = {}) {
     const dy = -sx * Math.sin(rad) + sy * Math.cos(rad);
     const point = map.project(latlng, targetZoom).subtract([dx, dy]);
     const center = map.unproject(point, targetZoom);
-    if (animate) map.flyTo(center, targetZoom, { duration: 0.6 });
-    else map.setView(center, targetZoom, { animate: false });
+    if (!animate) map.setView(center, targetZoom, { animate: false });
+    // Même zoom : simple glissement lent, synchronisé avec la rotation (flyTo saccade sur une carte tournée)
+    else if (Math.abs(map.getZoom() - targetZoom) < 0.01) map.panTo(center, { animate: true, duration: PAN_SECONDS, easeLinearity: 0.2 });
+    else map.flyTo(center, targetZoom, { duration: PAN_SECONDS + 0.3 });
+    return;
 }
 
 // Cadre un ensemble de points dans la zone libre

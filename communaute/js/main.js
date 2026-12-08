@@ -138,6 +138,9 @@ document.addEventListener('DOMContentLoaded', () => {
             redraw(); // la flèche de l'étape suit la rotation définitive
         } else if (kind === 'lost' && lostNode) {
             focusOn(lostNode.getLatLng(), { zoom: 20 });
+        } else if (kind === 'campus') {
+            // Fin de trajet : vue d'ensemble de l'UQAC (emprise de tous les plans)
+            fitLatLngs(CONFIG.PLANS.flatMap(plan => planPolygon(plan)), { maxZoom: 18 });
         } else if (kind === 'building') {
             const plan = CONFIG.PLANS.find(p => p.building === state.currentBuilding && String(p.floor) === state.currentFloor);
             if (plan) fitLatLngs(planPolygon(plan), { maxZoom: 19 });
@@ -636,11 +639,13 @@ document.addEventListener('DOMContentLoaded', () => {
     function openArrived() {
         UI.renderArrived(dataOf(state.endNode), { onEnd: endTrip });
         goTo('arrived');
+        frame('campus');
     }
 
     function endTrip() {
         clearSession();
         showHome({ restore: false });
+        frame('campus');
         if (window.ouqacPwa && window.ouqacPwa.pendingUpdate) window.ouqacPwa.applyUpdate();
     }
 
