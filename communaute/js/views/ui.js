@@ -247,7 +247,7 @@ export function renderResults(container, nodesData, { onPick, emptyHint = null }
 }
 
 // Recherche vide : lieux courants (ou, à défaut, repères nommés du graphe). Jamais "Aucun résultat".
-export function renderSuggestions(container, suggestion, onPick, { recents = [], onClearRecents = null } = {}) {
+export function renderSuggestions(container, suggestion, onPick, { recents = [], onClearRecents = null, nearby = [] } = {}) {
     container.innerHTML = '';
     const { source, places } = suggestion;
     if (places.length === 0) {
@@ -256,6 +256,13 @@ export function renderSuggestions(container, suggestion, onPick, { recents = [],
         note.textContent = 'Tape un numéro de salle (par exemple V2-1450) ou un mot-clé.';
         container.appendChild(note);
         return;
+    }
+    if (nearby.length > 0) {
+        const nt = document.createElement('h3');
+        nt.className = 'results-title';
+        nt.textContent = 'Le plus proche';
+        container.appendChild(nt);
+        nearby.forEach(item => container.appendChild(renderResultItem(item.data, onPick, { name: item.label, meta: item.meta })));
     }
     if (recents.length > 0) {
         const head = document.createElement('div');
@@ -296,7 +303,7 @@ export function renderSuggestions(container, suggestion, onPick, { recents = [],
     });
 }
 
-function renderResultItem(data, onPick) {
+function renderResultItem(data, onPick, override = {}) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'result-item';
@@ -319,8 +326,8 @@ function renderResultItem(data, onPick) {
         <span class="result-name"></span>
         <span class="result-meta"></span>
     `;
-    body.querySelector('.result-name').textContent = publicLabel(data) || data.name || '(sans nom)';
-    body.querySelector('.result-meta').textContent = describeNode(data);
+    body.querySelector('.result-name').textContent = override.name || publicLabel(data) || data.name || '(sans nom)';
+    body.querySelector('.result-meta').textContent = override.meta || describeNode(data);
 
     const chev = document.createElement('span');
     chev.className = 'result-chev';

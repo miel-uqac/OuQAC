@@ -83,3 +83,27 @@ export function isOnCampus(position, campus, radiusM = CAMPUS_RADIUS_M) {
     if (!position || !campus) return false;
     return haversineMeters(position, campus) <= radiusM;
 }
+
+/**
+ * Lieux les plus proches d'un repère, du plus pertinent au moins pertinent.
+ * L'étage ne peut pas être lu sur l'appareil (le GPS ne donne pas l'étage) : la référence est
+ * donc le niveau affiché sur la carte. On classe d'abord par écart de niveau, puis par distance.
+ * `ref` : { lat, lng, floor }. Chaque candidat : { lat, lng, floor, ... }.
+ */
+export function floorGap(a, b) {
+    if (String(a) === String(b)) return 0;
+    const x = Number(a);
+    const y = Number(b);
+    return Number.isFinite(x) && Number.isFinite(y) ? Math.abs(x - y) : 1;
+}
+
+export function rankNearest(candidates, ref) {
+    return (Array.isArray(candidates) ? candidates : [])
+        .filter(c => c && Number.isFinite(c.lat) && Number.isFinite(c.lng))
+        .map(data => ({
+            data,
+            gap: floorGap(data.floor, ref.floor),
+            distance: haversineMeters(ref, data)
+        }))
+        .sort((a, b) => a.gap - b.gap || a.distance - b.distance);
+}

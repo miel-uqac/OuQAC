@@ -31,11 +31,11 @@ import { bindViewport } from './viewport.js';
 import { groupSteps } from './stepGrouper.js';
 import { getConfirmedNodeIndex, getStepRange } from './progress.js';
 import { getMapTapAction, describeLostState, applyNewOrigin, shouldAutoResume, getPersistedScreen, getPopAction } from './flow.js';
-import { getSuggestedPlaces, matchesSearch, isSearchable, isLandmark } from '../../shared/js/places.js';
+import { getSuggestedPlaces, matchesSearch, isSearchable, isLandmark, landmarkGroup } from '../../shared/js/places.js';
 import { getBuildings, getBuildingFloors, getFloorAvailability, buildingOfNode, buildingAtPoint, nearestBuilding, planPolygon } from '../../shared/js/buildings.js';
 import { parseDestinationParams, findNodeByName } from '../../shared/js/links.js';
 import { loadSession, saveSession, clearSession, loadRecents, saveRecents, loadPrefs, savePrefs } from './persistence.js';
-import { pathLengthMeters, estimateSeconds, formatDuration, addRecent, filterRecents, isOnCampus } from './extras.js';
+import { rankNearest, pathLengthMeters, estimateSeconds, formatDuration, addRecent, filterRecents, isOnCampus } from './extras.js';
 
 const LEVEL_BY_SCREEN = { home: 'peek', place: 'peek', origin: 'mid', preview: 'mid', guide: 'peek', lost: 'mid', arrived: 'peek' };
 const TAB_FLAG = 'ouqac.tab';
@@ -242,6 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!auto) UI.showToast('Tu sembles hors du campus : la carte reste en place.', 'warning');
                 return;
             }
+            userPos = here;
             if (locateLayer) map.removeLayer(locateLayer);
             locateLayer = L.layerGroup([
                 L.circle([here.lat, here.lng], { radius: Math.min(pos.coords.accuracy || 20, 80), color: '#1b5fd1', weight: 1, fillOpacity: 0.12, interactive: false }),
@@ -397,6 +398,30 @@ document.addEventListener('DOMContentLoaded', () => {
         if (prefs.vibrate && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
     }
 
+    // Le plus proche : référence = ta position (si sur le campus et dans ce pavillon), sinon le centre de la carte.
+    // L'étage n'est pas détectable : on part du niveau affiché, que tu règles avec le sélecteur de niveau.
+    let userPos = null;
+
+    function nearbyPlaces() {
+        const c = map.getCenter();
+        const posHere = userPos && nearestBuilding(CONFIG.PLANS, userPos) === state.currentBuilding;
+        const ref = { lat: posHere ? userPos.lat : c.lat, lng: posHere ? userPos.lng : c.lng, floor: state.currentFloor };
+        const inBuilding = nodesData().filter(d => d && Number.isFinite(d.lat) && buildingOfNode(CONFIG.PLANS, d) === state.currentBuilding);
+        const kinds = [
+            { label: 'Toilettes les plus proches', test: d => d.type === 'wc' },
+            { label: 'Ascenseur le plus proche', test: d => d.type === 'ascenseur' },
+            { label: 'Sortie la plus proche', test: d => landmarkGroup(d) === 'entrees' }
+        ];
+        const out = [];
+        kinds.forEach(kind => {
+            const best = rankNearest(inBuilding.filter(kind.test), ref)[0];
+            if (!best) return;
+            const where = best.gap === 0 ? 'ce niveau' : `niveau ${best.data.floor}`;
+            out.push({ label: kind.label, data: best.data, meta: `${where} · à ${Math.round(best.distance / 5) * 5 || 5} m` });
+        });
+        return out;
+    }
+
     function renderHomeResults(query) {
         const q = (query || '').trim();
         searchClear.hidden = q === '';
@@ -404,6 +429,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Champ vide ou vidé : on retrouve toujours les lieux courants
             UI.renderSuggestions(resultsBox, getSuggestedPlaces(nodesData()), pickFromSearch, {
                 recents: recentsData(),
+                nearby: nearbyPlaces(),
                 onClearRecents: () => {
                     recentIds = [];
                     saveRecents(recentIds);
@@ -421,7 +447,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (node) openPlace(node);
     }
 
-    searchInput.addEventListener('focus', () => sheet.setLevel('full'));
+    searchInput.addEventListener('focus', () => {
+        sheet.setLevel('full');
+        // Niveau ou pavillon ont pu changer depuis le dernier affichage : on recalcule le plus proche
+        if (searchInput.value.trim() === '') renderHomeResults('');
+    });
     searchInput.addEventListener('input', () => renderHomeResults(searchInput.value));
     searchClear.addEventListener('click', () => {
         searchInput.value = '';

@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     haversineMeters, pathLengthMeters, estimateSeconds, formatDuration,
-    addRecent, filterRecents, isOnCampus, MAX_RECENTS
+    addRecent, filterRecents, isOnCampus, MAX_RECENTS, rankNearest, floorGap
 } from '../communaute/js/extras.js';
 
 test('haversine : 0,001 degré de latitude vaut environ 111 m', () => {
@@ -70,4 +70,23 @@ test('position : sur le campus dans un rayon de 1,2 km, sinon hors campus', () =
     assert.equal(isOnCampus({ lat: 48.4210, lng: -71.0520 }, campus), true);
     assert.equal(isOnCampus({ lat: 48.5, lng: -71.0 }, campus), false);
     assert.equal(isOnCampus(null, campus), false);
+});
+
+test('plus proche : même niveau d\'abord, puis niveaux voisins, puis distance', () => {
+    const ref = { lat: 48.42, lng: -71.05, floor: '2' };
+    const list = [
+        { id: 'far2', lat: 48.4210, lng: -71.05, floor: '2' },
+        { id: 'near3', lat: 48.4201, lng: -71.05, floor: '3' },
+        { id: 'near2', lat: 48.4205, lng: -71.05, floor: '2' },
+        { id: 'near4', lat: 48.4200, lng: -71.05, floor: '4' }
+    ];
+    const ids = rankNearest(list, ref).map(r => r.data.id);
+    assert.deepEqual(ids, ['near2', 'far2', 'near3', 'near4']);
+});
+
+test('plus proche : candidats sans coordonnées ignorés, liste vide sûre', () => {
+    const ref = { lat: 48.42, lng: -71.05, floor: '1' };
+    assert.deepEqual(rankNearest([{ id: 'x' }, null], ref), []);
+    assert.deepEqual(rankNearest(null, ref), []);
+    assert.equal(floorGap('R', '2'), 1);
 });
