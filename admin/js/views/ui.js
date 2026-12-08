@@ -63,7 +63,7 @@ export function buildFloorSelector() {
     for (let f = 0; f <= maxFloor; f++) {
         const opt = document.createElement('option');
         opt.value = String(f);
-        opt.textContent = f === 0 ? 'RDC (Étage 1)' : `Étage ${f + 1}`;
+        opt.textContent = `Étage ${f}`;
         if (!floorsWithPlan.has(String(f))) {
             opt.disabled = true;   // étage déclaré mais sans plan SVG
             opt.textContent += ' (pas de plan)';

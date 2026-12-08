@@ -8,6 +8,14 @@ Trois améliorations du panel communauté et de l'admin, regroupées dans une se
 
 > **PR empilée sur la #4** (lieux courants) : la correction des toilettes s'appuie sur la recherche réécrite dans la #4. La base de cette PR est donc `feat/lieux-courants` ; une fois la #4 fusionnée, GitHub la redirigera vers `projet-libre-8web101`.
 
+## Plan sources
+- Pavillon principal (H24) : https://www.uqac.ca/wp-content/uploads/2024/02/PlanPavillonPrincipalH24.pdf
+- Pavillon principal (niv0) : https://www.uqac.ca/info-renos/wp-content/uploads/2021/03/Pavillon-Principal_NiveauO.pdf
+- Pavillon principal (niv1) : https://www.uqac.ca/info-renos/wp-content/uploads/2021/03/Pavillon-Principal_Niveau2.pdf
+- Pavillon principal (niv2) : https://www.uqac.ca/info-renos/wp-content/uploads/2021/03/Pavillon-Principal_Niveau1.pdf
+- Pavillon principal (niv3) : https://www.uqac.ca/info-renos/wp-content/uploads/2021/03/Pavillon-Principal_Niveau3.pdf
+- Pavillon principal (niv4) : https://www.uqac.ca/info-renos/wp-content/uploads/2021/03/Pavillon-Principal_Niveau4.pdf
+
 ## Ce qui change
 
 **Liens de destination**
