@@ -30,7 +30,12 @@ export function createMapInstance(opts, bounds, coords) {
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxNativeZoom: 19,
         maxZoom: 22,
-        attribution: '© OpenStreetMap'
+        attribution: '© OpenStreetMap',
+        // Zoom continu (pincement, molette) : on ne demande pas de tuiles à chaque fraction de niveau,
+        // et on garde les tuiles voisines en mémoire pour éviter les trous gris pendant le chargement
+        updateWhenZooming: false,
+        updateInterval: 150,
+        keepBuffer: 4
     }).addTo(map);
 
     return map;
