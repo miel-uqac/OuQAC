@@ -67,6 +67,7 @@ export async function listPrecache() {
 
     CONFIG.PLANS.forEach(plan => local.add(plan.url));
     local.add('../graph/graph.json');
+    local.add('../graph/exterieur.json');
 
     const cdn = new Set([...html.matchAll(/(?:href|src)="(https:\/\/[^"]+)"/g)].map(m => m[1]));
     EXTRA_CDN.forEach(url => cdn.add(url));

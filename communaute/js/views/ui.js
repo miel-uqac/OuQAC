@@ -397,6 +397,7 @@ function renderResultItem(data, onPick, override = {}) {
 
 function describeNode(data) {
     const parts = [];
+    if (data.pavilion) return `Pavillon ${data.pavilion} · plan intérieur non disponible`;
     if (data.type === 'wc') parts.push('Toilettes');
     else if (data.type === 'salle') parts.push('Salle');
     else if (data.type === 'ascenseur') parts.push('Ascenseur');
@@ -435,7 +436,7 @@ export function renderPlaceCard(node, { onClose, onGo }) {
         escalier: 'Escalier',
         couloir: 'Repère'
     })[node.type] || 'Lieu';
-    sub.textContent = `${typeLabel} · Niveau ${node.floor}`;
+    sub.textContent = node.pavilion ? `Pavillon ${node.pavilion} · plan intérieur non disponible` : `${typeLabel} · Niveau ${node.floor}`;
 
     const items = [];
     if (node.featured) {

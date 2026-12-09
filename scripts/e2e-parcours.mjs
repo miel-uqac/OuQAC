@@ -156,6 +156,27 @@ async function scenario(chrome, base, name, { width, height, mobile }) {
     check('Arrêter ramène à l\'accueil', await run(`return await until(() => screen() === 'home')`));
 }
 
+// Pavillon sans plan intérieur : cherché, ouvert, puis atteint par l'extérieur depuis une salle du Principal
+async function pavilionScenario(chrome, base) {
+    console.log('\nPavillon sans plan (extérieur)');
+    await chrome.size(390, 844, true);
+    await chrome.goto(`${base}/communaute/?nosw=1`);
+    const run = code => chrome.run(PAGE_TOOLS + code);
+    await run(`await until(() => screen() === 'home'); await type('search-input', 'pavillon des arts'); return 1`);
+    check('la recherche trouve le pavillon des arts', await run(`return await until(() => document.querySelector('#results button'))`));
+    await run(`document.querySelector('#results button').click(); return 1`);
+    check('fiche du pavillon', await run(`return await until(() => screen() === 'place')`));
+    check('la fiche annonce l\'absence de plan intérieur', await run(`return document.getElementById('place-sub').textContent.includes('plan intérieur non disponible')`));
+    await run(`buttonByText(document, 'Y aller').click(); return 1`);
+    await run(`await until(() => screen() === 'origin'); await type('origin-input', 'P1-6350'); return 1`);
+    await run(`await until(() => document.querySelector('#origin-results button')); document.querySelector('#origin-results button').click(); return 1`);
+    check('aperçu du trajet vers le pavillon', await run(`return await until(() => screen() === 'preview')`));
+    check('trajet par l\'extérieur : sortie du bâtiment et arrivée au pavillon', await run(`
+        const text = document.getElementById('preview-steps').textContent;
+        return /Sor(s|tir)/.test(text) && text.includes('Pavillon des arts');`));
+    check('aperçu du pavillon sans erreur de calcul', await run(`return !document.getElementById('preview-error').offsetParent && document.getElementById('preview-steps').children.length > 2`));
+}
+
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}`;
 let chrome = null;
@@ -163,6 +184,7 @@ try {
     chrome = await launchChrome(9600 + Math.floor(Math.random() * 300));
     await scenario(chrome, base, 'Téléphone', { width: 390, height: 844, mobile: true });
     await scenario(chrome, base, 'PC', { width: 1280, height: 720, mobile: false });
+    await pavilionScenario(chrome, base);
     check('aucune erreur JavaScript', chrome.errors.length === 0, chrome.errors.join(' | '));
 } catch (error) {
     console.error(error.message);
