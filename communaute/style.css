@@ -1139,7 +1139,7 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
    Les repères sont contre-tournés (.mk) pour rester droits.
    ========================================================================== */
 
-#map.is-rotated { transition: transform var(--rot-time, 0.9s) cubic-bezier(0.45, 0, 0.25, 1); transform-origin: 50% 50%; will-change: transform; backface-visibility: hidden; }
+#map.is-rotated { transition: transform var(--rot-time, 0.9s) cubic-bezier(0.45, 0, 0.25, 1), translate var(--rot-time, 0.9s) cubic-bezier(0.45, 0, 0.25, 1); transform-origin: 50% 50%; will-change: transform, translate; backface-visibility: hidden; }
 
 .map-fab {
     position: absolute;
