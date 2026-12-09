@@ -144,9 +144,48 @@ function claimAnimation(seconds) {
     return free;
 }
 
+// Glissement à la même courbe que la rotation CSS (cubic-bezier(0.45, 0, 0.25, 1), voir --rot-time) : la carte qui tourne
+// et celle qui glisse partent, accélèrent et s'arrêtent ensemble. Le panTo de Leaflet a sa propre courbe (frein brutal
+// en fin de course), d'où un décalage entre les deux mouvements.
+function bezierEase(x1, y1, x2, y2) {
+    const coord = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+    return x => {
+        let lo = 0, hi = 1, t = x;
+        for (let i = 0; i < 24; i++) {
+            const cx = coord(t, x1, x2);
+            if (Math.abs(cx - x) < 1e-5) break;
+            if (cx < x) lo = t; else hi = t;
+            t = (lo + hi) / 2;
+        }
+        return coord(t, y1, y2);
+    };
+}
+const ROTATION_EASE = bezierEase(0.45, 0, 0.25, 1);
+let panFrame = 0;
+function glideTo(center, seconds) {
+    cancelAnimationFrame(panFrame);
+    const total = map.project(center).subtract(map.project(map.getCenter()));
+    if (Math.abs(total.x) + Math.abs(total.y) < 0.5) return;
+    const start = performance.now();
+    let applied = L.point(0, 0);
+    const stop = () => cancelAnimationFrame(panFrame);
+    map.once('dragstart', stop);
+    const tick = now => {
+        const p = Math.min(1, (now - start) / (seconds * 1000));
+        const wanted = total.multiplyBy(ROTATION_EASE(p));
+        const step = wanted.subtract(applied);
+        applied = wanted;
+        if (Math.abs(step.x) > 0.01 || Math.abs(step.y) > 0.01) map.panBy(step, { animate: false });
+        if (p < 1) panFrame = requestAnimationFrame(tick);
+        else map.off('dragstart', stop);
+    };
+    panFrame = requestAnimationFrame(tick);
+}
+
 // Place un point au centre de la zone libre
 export function focusOn(latlng, { zoom = 20, animate = true } = {}) {
     if (!latlng) return;
+    cancelAnimationFrame(panFrame);
     if (animate) animate = claimAnimation(PAN_SECONDS + 0.3);
     const targetZoom = Math.min(Math.max(zoom, map.getMinZoom() || 16), map.getMaxZoom() || 22);
     const free = getFreeRect();
@@ -161,7 +200,7 @@ export function focusOn(latlng, { zoom = 20, animate = true } = {}) {
     const center = map.unproject(point, targetZoom);
     if (!animate) map.setView(center, targetZoom, { animate: false });
     // Même zoom : simple glissement lent, synchronisé avec la rotation (flyTo saccade sur une carte tournée)
-    else if (Math.abs(map.getZoom() - targetZoom) < 0.01) map.panTo(center, { animate: true, duration: PAN_SECONDS, easeLinearity: 0.2 });
+    else if (Math.abs(map.getZoom() - targetZoom) < 0.01) glideTo(center, PAN_SECONDS);
     else map.flyTo(center, targetZoom, { duration: PAN_SECONDS + 0.3 });
     return;
 }

@@ -1662,3 +1662,6 @@ html[data-compact] .seg-btn i { display: none; }
 
 /* Plans d'étage : fondu lors d'un changement de niveau (voir setFloor dans map.js) */
 .leaflet-image-layer { transition: opacity 0.3s ease; }
+
+/* Tronçon actif du tracé : fondu à l'apparition (voir drawRoute) */
+.route-seg-in { animation: ui-fade 0.35s ease both; }
