@@ -82,3 +82,9 @@ Troisième passe sur la PWA publique (`communaute/`).
 - **Technique (fin de style.css) :** entrée et sortie par `transition` avec `@starting-style` et `display ... allow-discrete` (Chrome 117+, Safari 17.4+, Firefox 129+). Sur un navigateur plus ancien (`@supports not`), repli : animation d'entrée par `@keyframes`, sortie immédiate. Les animations utilisent les propriétés `translate` et `scale`, qui s'ajoutent aux `transform` existants (centrage des panneaux, rotation de la carte) au lieu de les remplacer.
 - **Accessibilité :** `prefers-reduced-motion` ramène toutes les durées à presque zéro (dialogues et fonds compris).
 - **Mesuré dans Chrome :** ouverture d'un menu, opacité 0,16 à 30 ms puis 0,71 à 90 ms puis 1 ; fermeture 0,69 à 40 ms puis 0 avec `display: none` posé à la fin ; même profil pour le dialogue. Fluidité réelle non jugée sur un téléphone.
+
+## Neuvième passe (clavier sur iPhone)
+
+- **Bande claire au-dessus du clavier :** sur iPhone, la barre d'outils du clavier (flèches haut/bas et validation) flotte entre la page et le clavier, hors de la zone visible de la page ; le fond de la page y apparaissait en clair. Le fond de la page (`html`) est maintenant celui de la fiche, qui s'arrête juste au-dessus : la barre s'y fond. Cette barre grise elle-même est celle d'iOS : une page web ne peut pas la retirer.
+- **La fiche ne saute plus :** `visualViewport` annonce d'un coup la nouvelle hauteur quand le clavier s'ouvre, et la fiche (collée au bas de la zone visible) montait sans transition. `#app` anime maintenant sa hauteur (0,28 s, `html.vv-animate`, activé après le premier calcul pour ne rien animer au chargement). Mesuré en réduisant la fenêtre de 844 à 520 px : 619, 547, 523, 520 px à 60, 120, 200, 300 ms.
+- **Fiche de recherche plus petite avec le clavier :** 40 % de la zone visible, 13 rem au plus (11,5 rem si la zone est sous 440 px), au lieu de 56 % ; la carte reste visible au-dessus. Non vérifié avec le vrai clavier iOS.

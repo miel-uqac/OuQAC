@@ -1470,9 +1470,10 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
    Mobile : zones blanches au focus d'un champ de texte
    ========================================================================== */
 
-/* Le fond de la page est mi-carte, mi-fiche : si le navigateur laisse apparaître une bande (clavier,
-   barre d'adresse), elle prolonge la carte en haut et la fiche en bas, jamais un blanc */
-html { background: linear-gradient(to bottom, #e9edf2 50%, var(--surface) 50%); }
+/* Le fond de la page est celui de la fiche : sur iPhone, la barre d'outils du clavier (flèches, validation) flotte
+   au-dessus du clavier, hors de la zone visible de la page, et laissait apparaître un fond clair. Elle se fond
+   maintenant dans la fiche, qui est collée juste au-dessus. */
+html { background: var(--surface); }
 body { background: transparent; }
 
 /* Champs : pas de fond ni d'ombre interne natifs (iOS peint un rectangle clair), 16 px minimum pour
@@ -1496,7 +1497,7 @@ body { background: transparent; }
 
 /* Clavier ouvert (zone très basse) : on garde une part de carte visible au lieu de tout couvrir */
 html[data-compact] .sheet.sheet-mid[data-screen="home"],
-html[data-compact] .sheet.sheet-mid[data-screen="origin"] { height: min(calc(var(--vvh) * 0.62), var(--sheet-max)); }
+html[data-compact] .sheet.sheet-mid[data-screen="origin"] { height: min(calc(var(--vvh) * 0.5), var(--sheet-max)); }
 
 /* L'anneau de focus du champ est celui de sa rangée (.search-row:focus-within), pas un rectangle bleu natif */
 .search-input:focus-visible { outline: none; }
@@ -1619,3 +1620,18 @@ html[data-compact] .sheet.sheet-mid[data-screen="origin"] { height: min(calc(var
         dialog[open]::backdrop { opacity: 0; }
     }
 }
+
+/* Clavier ouvert sur téléphone (zone visible basse, écran étroit) : la fiche de recherche reste petite
+   (champ + un ou deux résultats) pour laisser la carte visible */
+@media (max-width: 719px) and (max-height: 640px) {
+    .sheet.sheet-mid[data-screen="home"],
+    .sheet.sheet-mid[data-screen="origin"] { height: min(calc(var(--vvh) * 0.4), 13rem, var(--sheet-max)); }
+}
+@media (max-width: 719px) {
+    html[data-compact] .sheet.sheet-mid[data-screen="home"],
+    html[data-compact] .sheet.sheet-mid[data-screen="origin"] { height: min(calc(var(--vvh) * 0.4), 11.5rem, var(--sheet-max)); }
+}
+
+/* Le clavier réduit la zone visible d'un coup : on anime ce changement de hauteur (après le premier calcul,
+   pour ne rien animer au chargement) afin que la fiche suive le clavier au lieu de sauter */
+html.vv-animate #app { transition: height 0.28s var(--ease-out), top 0.28s var(--ease-out); }
