@@ -24,21 +24,23 @@
  * demandant aux contrôleurs de les recréer sur la carte Leaflet et de 
  * les injecter dans l'état global.
  * 4. Rendu : Une fois le graphe entièrement chargé en arrière-plan, elle 
- * appelle `filterMapElements` pour nettoyer visuellement la carte et 
- * n'afficher que l'étage par défaut, cachant l'intégralité du réseau 
- * (back-end cartographique) à l'utilisateur final.
+ * rend la main à main.js : les nœuds ne sont jamais ajoutés à la carte,
+ * seuls la sélection et le trajet y sont dessinés (routeLayer.js).
  **/
 
 import * as NodeCtrl from './nodeController.js';
 import * as PathCtrl from './pathController.js';
 import * as UI from '../views/ui.js';
 import { state } from '../state.js';
-import { filterMapElements } from '../map.js';
 
-export async function loadGraphData() {
+export async function loadGraphData(onRetry) {
     // Indicateur de chargement tant que la recherche n'est pas prête
     UI.showLoadingIndicator();
     UI.hideDataError();
+    // Nouvelle tentative : on repart de zéro pour ne jamais dupliquer les lieux ou les chemins
+    state.nodes.length = 0;
+    state.paths.length = 0;
+    state.dataReady = false;
 
     try {
         // Chemin vers graph.json
@@ -60,11 +62,9 @@ export async function loadGraphData() {
             data.paths.forEach(pathData => PathCtrl.renderPath(pathData));
         }
 
-        // On filtre pour n'afficher que le RDC au chargement
-        filterMapElements(state.currentFloor);
-
         state.dataReady = true;
         UI.hideLoadingIndicator();
+        return true;
 
     } catch (error) {
         console.error("Impossible de charger le fichier graph.json :", error);
@@ -73,7 +73,8 @@ export async function loadGraphData() {
         // Message + bouton « Réessayer » au lieu d'une carte vide
         UI.showDataError(
             "Impossible de charger les données du campus. Vérifiez votre connexion.",
-            () => loadGraphData()
+            () => (onRetry ? onRetry() : loadGraphData())
         );
+        return false;
     }
 }

@@ -1,0 +1,71 @@
+# Parcours public : règles de guidage et de navigation
+
+Troisième passe sur la PWA publique (`communaute/`).
+
+## Texte de marche
+- Une consigne principale par étape (`title`), une seconde ligne facultative (`detail`) : repère reconnaissable, changement de niveau ou précision utile. Pas de répétition entre les deux.
+- Les identifiants techniques (P2-C2, V1-Ext-Sortie-1) ne sont jamais affichés. `shared/js/places.js` fournit `publicLabel` et `publicPhrase` : numéro de salle réel, ou type de lieu fiable (entrée, sortie, passerelle, ascenseur, escalier).
+- Changement de niveau : titre, détail, pictogramme (nom accessible compris) et bouton disent tous le niveau final, y compris pour deux niveaux d'ascenseur ou d'escalier enchaînés.
+- Au changement de niveau, le pied fixe affiche « Je suis au niveau X » à la place de « Étape suivante » ; « Étape précédente » reste disponible.
+
+## Trajet préservé
+- « Je me suis perdu » puis « Choisir un autre départ » ne remplace rien tant qu'un nouveau départ n'est pas choisi : `state.previousTrip` garde départ, étape et préférence « sans escalier », et la session enregistrée reste celle du guidage (`getPersistedScreen`).
+- Le nouveau départ recalcule vers la même destination avec la même préférence. Si le calcul échoue ou si Retour est utilisé, « Reprendre le trajet précédent » rétablit l'étape confirmée.
+- Départ identique à la destination : « Tu es déjà à destination », « Terminer » en action principale, changement de départ en secondaire.
+
+## Retour
+- Une entrée d'historique est ajoutée dès qu'un écran autre que l'accueil s'ouvre ; Retour de la fiche et Retour du navigateur passent par le même chemin (`getPopAction`). Pendant le guidage, Retour du navigateur ne quitte pas la page.
+- La racine du site redirige vers `communaute/` en conservant `?depuis=` / `?vers=`. `/admin/` reste accessible directement.
+
+## Chargement
+- `loadGraphData` renvoie un booléen et repart de zéro à chaque tentative. `boot()` (lien direct, trajet enregistré) ne s'exécute qu'une fois les données chargées, y compris après « Réessayer ».
+- Le rechargement d'un lien direct pendant un guidage de la même session reprend le trajet en cours.
+
+## Accessibilité
+- Zone `role="status"` annonçant chaque étape ; le titre du nouvel écran prend le focus.
+- Menus pavillon et niveau : Entrée ouvre et place le focus, flèches, Début, Fin, Échap (focus rendu au bouton).
+
+## Petites aides (quatrième passe)
+- **Fond de page :** la teinte de la carte (`#e9edf2`) remplace le blanc, et en PWA installée `viewport.js` prend la hauteur plein écran (`100lvh`) tant qu'aucun clavier n'est ouvert, pour supprimer la bande sous la barre d'accueil d'iOS.
+- **Ma position** : recentre la carte et dessine un point approximatif, seulement dans un rayon de 1,2 km du campus. Elle ne sert jamais au guidage et n'est jamais envoyée.
+- **Récents :** cinq derniers lieux guidés, locaux (`ouqac.recents.v1`), effaçables.
+- **Durée :** `extras.js`, marche à 1,2 m/s (1,0 m/s sans escalier) plus 40 s + 10 s par niveau en ascenseur ou 25 s par niveau en escalier.
+- **Vibration :** `navigator.vibrate` à chaque étape et à l'arrivée, désactivable dans l'aperçu ; non disponible sur iPhone.
+- **Comment ça marche :** boîte de dialogue native (`<dialog>`), fermable avec Échap, focus rendu au bouton « ? ».
+
+## Cinquième passe
+- **Le plus proche :** toilettes, ascenseur et sortie en tête de la recherche vide. L'étage n'est pas détectable (le GPS ne le donne pas) : la référence est le niveau affiché ; on classe par écart de niveau puis distance (`rankNearest`).
+- **Signaler un problème :** bouton dans l'aide, copie un message (version, départ, destination, étape, niveau) sans position ni donnée personnelle (`buildReport`).
+- **Messages courts :** affichés en haut, sous la barre, pour ne plus couvrir la fiche.
+- **Réglages d'affichage (aide) :** taille du texte (112,5 % ou 125 %), thème (auto, clair, sombre), contraste (auto, élevé, normal), via `data-text`, `data-theme`, `data-contrast` sur `<html>` et des variables CSS (`--surface`, `--inverse`). Gardés dans `ouqac.prefs.v1`.
+- **Étape en grand :** bouton dans le bandeau du guidage, boîte plein écran avec les mêmes actions (suivant, précédent, arrivée).
+
+## Sixième passe
+- **Recherche tolérante (`searchPlaces`, `places.js`) :** les correspondances exactes passent d'abord ; seulement s'il n'y en a aucune, on accepte une faute de frappe par mot (deux au-delà de 7 lettres, aucune sous 4 lettres, inversion de deux lettres comptée pour une). Les mots qui contiennent un chiffre restent exacts : V2-1450 et V2-1451 sont deux salles.
+- **Raccourcis de l'icône (`manifest.webmanifest`) :** `?action=toilettes`, `?action=ascenseur`, `?action=reprendre`. `parseActionParam` (`links.js`) n'accepte que cette liste fermée ; un lien de trajet (`depuis` ou `vers`) garde la priorité. Le plus proche attend la position (ou son refus) puis ouvre la fiche. Appui long sur l'icône : Android (Chrome) seulement, iOS ne propose pas de raccourcis de manifest.
+- **Invite d'installation (`install.js`) :** invite native retenue sur Chrome et Android (`beforeinstallprompt`), étapes écrites sur iPhone (pas d'invite automatique), étapes du menu ailleurs. Le bandeau apparaît à la deuxième ouverture, sur l'accueil seulement, jamais si l'application est déjà installée ; « Plus tard » le masque 14 jours (`ouqac.prefs.v1`). La section reste toujours dans les réglages.
+- **Arrêt intermédiaire :** depuis l'aperçu, « Ajouter un arrêt » ouvre le choix d'un lieu (mode `stop`). Le trajet vers l'arrêt est un trajet normal (`endNode` = l'arrêt, `finalNode` = la destination finale) ; à l'arrivée, « Continuer vers … » ouvre l'aperçu du second trajet, de l'arrêt vers la destination, avec la même préférence « sans escalier ». La destination finale est enregistrée (`finalId`) : un rechargement en cours de route ne la perd pas.
+- **Zoom PC :** `zoomDelta` passe de 0,25 à 1 (boutons, clavier, double-clic) et `wheelPxPerZoomLevel` de 60 à 20 : avec `zoomSnap: 0`, un cran de molette ne donnait que 0,2 niveau, il en donne maintenant environ 0,6. Boutons + et - ajoutés, seulement avec un pointeur précis (`hover: hover` et `pointer: fine`).
+- **Double toucher sur mobile :** `touch-action: manipulation` sur la page et les contrôles, et blocage de `gesturestart` (pincement de la page sur iOS). Le zoom de la carte, géré par Leaflet, n'est pas touché.
+- **Pincement au trackpad (PC) :** Chrome et Firefox l'envoient comme une molette avec Ctrl (petits `deltaY`) : `map.js` l'intercepte et zoome en continu autour du curseur (0,02 niveau par pixel, recalcul toutes les 16 ms). Safari de bureau envoie des gestes (`gesturechange`) : zoom = départ + log2(échelle). Actif seulement avec un pointeur précis ; le tactile garde le pincement de Leaflet. Calculs purs dans `extras.js` (`zoomFromWheel`, `zoomFromGestureScale`).
+- **Plans en couleur (PH et PSS) :** `npm run plans:couleur` (`scripts/colorier-plans.mjs`) génère `plans/couleur/ph|pss/*.svg`. Chrome dessine chaque SVG sur un canvas, les traits sont des murs, chaque pièce fermée est remplie d'une couleur de la palette du PP (jamais la même qu'une pièce voisine), et ce PNG est inséré sous le dessin d'origine dans une copie du SVG. Les originaux de `plans/` ne sont pas modifiés ; l'admin les garde. Le panel communauté les remplace via `planUrl` (`communaute/js/config.js`), le précache aussi. Plans avec fond gris (PH niveaux 0 à 2, PSS) : l'extérieur est le blanc relié au bord ; plans PDF (PH niveaux 3 à 7) : les trous des murs sont refermés (dilatation de 5 px) et une région de plus de 15 % de l'image est l'extérieur. Limites : une porte sans trait fusionne la pièce avec le couloir ; quelques pilastres sont colorés ; un mince liseré de couleur déborde parfois à l'extérieur des murs.
+- **Étapes enchaînées vite :** si un cadrage animé (zoom ou glissement) est relancé alors qu'un autre court encore, `map.js` saute directement au cadrage final (`claimAnimation`). L'interruption d'un zoom animé laissait le tracé décalé du plan pendant environ une seconde, car le plan et le tracé ne sont pas animés par le même mécanisme de Leaflet.
+- **Panneau latéral PC :** les écrans "fiche d'un lieu", guidage, "je me suis perdu" et arrivée s'ajustent à leur contenu (hauteur automatique, plafonnée à la fenêtre) au lieu de garder la hauteur fixe du téléphone, qui rognait le haut de l'écran d'arrivée (drapeau coupé). Un petit espace est ajouté en haut pour que le bandeau vert ne colle plus au bord. Vérifié à 800x600, 1000x560, 1000x650, 1280x720 et 1440x900 : aucun élément ne dépasse du panneau.
+- **Marges du panneau PC :** 1,5 rem en haut et en bas (au lieu de 0,75 rem) et 1 rem de padding interne bas, pour que le contenu ne touche plus les bords de la fenêtre (Safari avec barres d'outils, zoom de page).
+- **Haut du panneau PC :** tous les écrans ont 0,9 rem de padding haut (titre "D'où pars-tu ?", barre de recherche et son anneau de focus), pour que rien ne passe sous le bord arrondi du cadre.
+- **Arrêter le guidage :** bouton "Arrêter" (rouge) dans la rangée secondaire de l'écran de guidage, à côté de "Voir le trajet" et "Je me suis perdu". Il demande une confirmation puis efface la session et revient à l'accueil (même effet que "Terminer"). Avant, seule l'arrivée ou la flèche retour permettait de quitter.
+- **Aperçu avec arrêt :** les actions secondaires (changer le départ, changer ou retirer l'arrêt, changer la destination) sont groupées côte à côte et plus compactes ; avec un arrêt, l'aperçu prend toute la hauteur de la fiche, ce qui laisse environ 240 px à la liste des étapes à 360x740 (8 px avant).
+- **Pop-up personnalisés :** `confirmDialog` (ui.js) remplace `window.confirm` (confirmation de l'arrêt du guidage : "Continuer" a le focus, "Arrêter" est rouge) ; les toasts ont une icône par type (info, succès, avertissement, erreur), restent plus longtemps pour les avertissements et sont annoncés en `role="alert"` ; l'erreur bloquante de chargement devient une carte avec titre, icône et bouton "Réessayer".
+- **Zones blanches sur mobile :** le fond de la page est mi-carte (haut), mi-fiche (bas) au lieu d'un fond clair uni, les champs de texte n'ont plus l'apparence native de iOS (fond, ombre interne, anneau bleu), gardent 16 px minimum (pas de zoom automatique), et la page est replacée en haut si iOS la fait défiler à l'ouverture du clavier. Non vérifié sur un vrai iPhone : le clavier a été simulé en réduisant la fenêtre.
+- **Plan visible pendant la recherche :** la fiche reste à mi-hauteur pendant la saisie (62 % de la zone visible quand le clavier réduit la fenêtre sous 440 px, au lieu de tout couvrir). Les résultats sont numérotés sur le plan (même ordre que la liste), le plan du meilleur résultat s'affiche (pavillon et niveau compris) et la carte se cadre dessus au-dessus de la fiche.
+- **Test de bout en bout :** `npm run e2e` (scripts/e2e-parcours.mjs) rejoue accueil, recherche, fiche, départ, aperçu, guidage, "Arrêter" avec confirmation, sur téléphone puis PC, en vérifiant l'absence de débordement et d'erreur JavaScript. Il demande Chrome (CHROME_PATH) et n'est pas dans `npm test`.
+- **Repère dans la salle, pas sur la porte :** dans le graphe, le point d'une salle est posé sur sa porte (les 68 salles ont un seul tronçon vers un point de couloir, à 1,5 m en médiane, 4,2 m au 90e centile). `anchor.js` (`insidePoint`) prolonge ce tronçon de 1,5 m vers l'intérieur pour dessiner les repères de départ, d'arrivée, de destination, de résultat de recherche et de dernier repère. Seul l'affichage change : le calcul du trajet, le toucher sur le plan et `graph.json` gardent le point d'origine. Pas de décalage si le point du couloir est à plus de 4 m (direction peu fiable). Limite : la direction vient du tronçon, pas de la forme réelle de la salle, donc une salle en angle peut être légèrement décalée ; le vrai remède serait de poser le point au centre de la salle dans l'admin.
+
+## Mise en ligne (VPS de Malo, 2026-12-09)
+
+- **Adresse :** https://ouqac.malobesson.fr (la racine redirige vers `/communaute/`). Version déployée : `feat/PWA` au commit `151fbc3`.
+- **Fichiers publiés :** `index.html`, `communaute/`, `shared/`, `graph/`, `plans/pp` et `plans/couleur` (24 Mo, 56 fichiers). Pas d'admin, pas de `plans/ph` ni `plans/pss` d'origine (l'app lit les versions couleur), pas de tests.
+- **Où sur le VPS :** copie de travail dans `~/ouqac-site`, puis `docker cp` vers `/data/sites/ouqac` dans le conteneur `caddy` (volume `caddy-data`, comme le site `home`).
+- **Caddy :** bloc `ouqac.malobesson.fr` ajouté en fin de `~/caddy/Caddyfile` (sauvegarde `Caddyfile.bak-ouqac-*`), `file_server` avec `root * /data/sites/ouqac`, gzip, en-têtes de sécurité, `Permissions-Policy` qui garde la géolocalisation pour le site (le bouton "Ma position"), `Cache-Control: no-cache` sur `sw.js`, `precache.js`, le manifeste et les pages d'entrée. Rechargé sans coupure avec `caddy reload` ; le fichier a été modifié sur place (même inode) pour ne pas casser le montage Docker.
+- **Mettre à jour :** `git archive --format=tar HEAD index.html communaute shared graph plans/pp plans/couleur | ssh debian@51.91.158.8 'rm -rf ~/ouqac-site && mkdir ~/ouqac-site && tar -x -C ~/ouqac-site'`, puis `docker exec caddy rm -rf /data/sites/ouqac && docker exec caddy mkdir /data/sites/ouqac && docker cp ~/ouqac-site/. caddy:/data/sites/ouqac/`. Le service worker récupère la nouvelle version au chargement suivant.
+- **Vérifié :** HTTPS valide (Let's Encrypt), toutes les ressources en 200 avec les bons types MIME, recherche d'une salle fonctionnelle dans Chrome sans fenêtre. Les autres sites du VPS répondent toujours.

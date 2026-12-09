@@ -15,8 +15,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-    normalizeText, getCommonPlaces, matchesSearch, isSearchable,
-    parseKeywords, formatKeywords, getPlaceFields
+    normalizeText, normalizeCode, getCommonPlaces, matchesSearch, isSearchable,
+    parseKeywords, formatKeywords, getPlaceFields, editDistance, matchesFuzzy, searchPlaces
 } from '../shared/js/places.js';
 
 // Crée un nœud au format graph.json ; "extra" écrase les champs par défaut
@@ -68,6 +68,22 @@ test('matchesSearch refuse une requête vide', () => {
     assert.equal(matchesSearch(null, 'caf'), false);
 });
 
+test('normalizeCode ne garde que les lettres et chiffres', () => {
+    assert.equal(normalizeCode('V2-1450'), 'v21450');
+    assert.equal(normalizeCode('v2 1450'), 'v21450');
+    assert.equal(normalizeCode('  V2 - 1450 '), 'v21450');
+    assert.equal(normalizeCode(''), '');
+});
+
+test('matchesSearch retrouve un code de salle même sans tiret ni espace', () => {
+    const v = node('V2-1450');
+    assert.equal(matchesSearch(v, 'V2-1450'), true);
+    assert.equal(matchesSearch(v, 'v2 1450'), true);
+    assert.equal(matchesSearch(v, 'v21450'), true);
+    assert.equal(matchesSearch(v, '1450'), true);
+    assert.equal(matchesSearch(v, 'V3-1450'), false);
+});
+
 test('parseKeywords découpe sur les virgules et ignore les vides', () => {
     assert.deepEqual(parseKeywords('manger, café ,, repas '), ['manger', 'café', 'repas']);
     assert.deepEqual(parseKeywords(''), []);
@@ -107,4 +123,56 @@ test('isSearchable refuse les couloirs, escaliers et ascenseurs ordinaires', () 
         assert.equal(isSearchable(node('X', { type })), false, type);
     }
     assert.equal(isSearchable(null), false);
+});
+
+// ==========================================
+// Lieux courants : repli sur les repères documentés
+// ==========================================
+import { getSuggestedPlaces, landmarkGroup } from '../shared/js/places.js';
+
+test('getSuggestedPlaces utilise les lieux courants s\'il y en a', () => {
+    const nodes = [node('Cafétéria', { featured: true }), node('Sortie rue Racine', { type: 'entree' })];
+    const result = getSuggestedPlaces(nodes);
+    assert.equal(result.source, 'featured');
+    assert.deepEqual(result.places.map(n => n.name), ['Cafétéria']);
+});
+
+test('sans lieu courant, repli sur entrées, passerelles et ascenseurs nommés du graphe', () => {
+    const nodes = [
+        node('P2-1'),
+        node('Passerelle PP-PH', { type: 'couloir' }),
+        node('Sortie rue Racine', { type: 'couloir' }),
+        node('P2-Ascenseur', { type: 'ascenseur' })
+    ];
+    const result = getSuggestedPlaces(nodes);
+    assert.equal(result.source, 'landmarks');
+    assert.deepEqual(result.places.map(n => landmarkGroup(n)), ['entrees', 'passerelles', 'ascenseurs']);
+    assert.equal(getSuggestedPlaces([node('P2-1')]).places.length, 0);
+});
+
+test('editDistance compte les fautes de frappe', () => {
+    assert.equal(editDistance('cafeteria', 'cafetaria'), 1);
+    assert.equal(editDistance('abc', 'abc'), 0);
+    assert.equal(editDistance('boulte', 'boulet'), 1, 'inversion = une faute');
+    assert.equal(editDistance('', 'abc'), 3);
+});
+
+test('matchesFuzzy tolère une faute sur un mot, pas sur un code de salle', () => {
+    const cafe = node('Cafétéria', { keywords: ['manger'] });
+    assert.equal(matchesFuzzy(cafe, 'cafetaria'), true);
+    assert.equal(matchesFuzzy(cafe, 'cafeteira'), true, 'inversion de deux lettres voisines : une seule faute');
+    assert.equal(matchesFuzzy(cafe, 'cafeteqqq'), false);
+    assert.equal(matchesFuzzy(cafe, 'mnager'), true);
+    assert.equal(matchesFuzzy(cafe, 'cxf'), false, 'sous 4 lettres : aucune faute tolérée');
+    assert.equal(matchesFuzzy(node('V2-1450'), 'v2-1451'), false);
+    assert.equal(matchesFuzzy(node('Bibliothèque Paul-Émile Boulet'), 'bibliotheque boulte'), true);
+});
+
+test('searchPlaces préfère l\'exact et ne tolère les fautes que sans résultat', () => {
+    const nodes = [node('Cafétéria'), node('Café étudiant'), node('Toilettes', { type: 'wc' })];
+    assert.deepEqual(searchPlaces(nodes, 'cafe').map(n => n.name), ['Cafétéria', 'Café étudiant']);
+    assert.deepEqual(searchPlaces(nodes, 'cafetaria').map(n => n.name), ['Cafétéria']);
+    assert.deepEqual(searchPlaces(nodes, 'zzzz'), []);
+    assert.deepEqual(searchPlaces(nodes, 'cafe', n => n.type === 'wc'), []);
+    assert.equal(searchPlaces(nodes, 'cafe', () => true, 1).length, 1);
 });
