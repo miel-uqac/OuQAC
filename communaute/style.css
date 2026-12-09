@@ -51,7 +51,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
+    *, *::before, *::after, dialog::backdrop {
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
     }
@@ -1419,10 +1419,8 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
     text-align: center;
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
 }
-.alert-dialog[open] { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; animation: alert-pop 0.18s ease-out; }
+.alert-dialog[open] { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; }
 .alert-dialog::backdrop { background: rgba(10, 14, 22, 0.55); backdrop-filter: blur(2px); }
-@keyframes alert-pop { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .alert-dialog[open] { animation: none; } }
 
 .alert-icon {
     width: 3.4rem;
@@ -1540,3 +1538,84 @@ html[data-compact] .sheet.sheet-mid[data-screen="origin"] { height: min(calc(var
 .gate-card .alert-text { font-size: 1rem; }
 .gate-steps { text-align: left; margin: 0; padding-left: 1.3rem; color: var(--ink-2); display: flex; flex-direction: column; gap: 0.5rem; }
 .gate-skip { color: var(--ink-3); text-decoration: underline; margin-top: 0.4rem; }
+
+/* ==========================================================================
+   Mouvement : tout ce qui apparaît ou disparaît s'anime (plus de pop-up sec)
+   ========================================================================== */
+/* Principe :
+   - entrée : une animation CSS dès que l'élément n'est plus [hidden] / que le dialogue est [open] (marche partout) ;
+   - sortie : [hidden] et dialog:not([open]) deviennent transparents, et `display` est animé en mode discret, ce qui
+     garde l'élément affiché le temps du fondu (navigateurs récents ; sinon la sortie est simplement immédiate) ;
+   - on utilise les propriétés `translate` et `scale`, qui s'ajoutent aux `transform` existants (centrage, rotation) sans les écraser ;
+   - prefers-reduced-motion ramène toutes les durées à presque zéro (règle en tête de fichier). */
+:root {
+    --ease-out: cubic-bezier(0.22, 0.7, 0.2, 1);
+    --t-fast: 0.15s;
+    --t-base: 0.24s;
+}
+
+@keyframes ui-in { from { opacity: 0; translate: 0 10px; scale: 0.97; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-screen { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes ui-slide-up { from { opacity: 0; translate: 0 2.5rem; } to { opacity: 1; translate: 0 0; } }
+
+/* Menus déroulants : s'ouvrent depuis leur bouton */
+.pop-menu { transform-origin: top left; }
+.pop-menu-right { transform-origin: top right; }
+
+/* Boutons flottants : fondu à l'apparition (pas de sortie animée nécessaire) */
+.map-fab:not([hidden]) { animation: ui-fade var(--t-base) ease both; }
+
+/* Écran de la fiche : le nouveau contenu arrive en douceur (la hauteur de la fiche s'anime déjà) */
+.screen:not([hidden]) { animation: ui-screen var(--t-base) var(--ease-out) both; }
+
+/* Navigateurs sans transition de `display` : entrée par animation, sortie immédiate */
+@supports not (transition-behavior: allow-discrete) {
+    .pop-menu:not([hidden]), .resume-banner:not([hidden]), .offline-status:not([hidden]), .app-message:not([hidden]),
+    dialog[open] { animation: ui-in var(--t-base) var(--ease-out) both; }
+    .loading-overlay:not([hidden]), .data-error:not([hidden]), .install-gate:not([hidden]),
+    .viewing-note:not([hidden]), .preview-error:not([hidden]), dialog[open]::backdrop { animation: ui-fade var(--t-base) ease both; }
+    dialog.step-big[open] { animation: ui-slide-up 0.3s var(--ease-out) both; }
+}
+
+/* Retour d'appui et survol */
+.btn, .btn-text, .menu-item, .chip-btn, .result-item, .map-fab, .sheet-handle {
+    transition: background-color var(--t-fast) ease, color var(--t-fast) ease, scale 0.12s var(--ease-out), opacity var(--t-fast) ease;
+}
+.btn:active, .map-fab:active, .chip-btn:active { scale: 0.97; }
+.menu-item:active, .result-item:active { scale: 0.99; }
+.btn:disabled:active { scale: 1; }
+
+@supports (transition-behavior: allow-discrete) {
+    /* Entrée ET sortie par transition : l'état de départ (@starting-style) est celui de la sortie */
+    .pop-menu, .resume-banner, .offline-status, .app-message, .loading-overlay, .data-error, .install-gate, .viewing-note, .preview-error {
+        transition: opacity var(--t-base) ease, translate var(--t-base) var(--ease-out), scale var(--t-base) var(--ease-out), display var(--t-base) allow-discrete;
+    }
+    .pop-menu[hidden], .resume-banner[hidden], .offline-status[hidden], .app-message[hidden] {
+        opacity: 0; translate: 0 8px; scale: 0.97; pointer-events: none;
+    }
+    .loading-overlay[hidden], .data-error[hidden], .install-gate[hidden], .viewing-note[hidden], .preview-error[hidden] {
+        opacity: 0; pointer-events: none;
+    }
+    @starting-style {
+        .pop-menu:not([hidden]), .resume-banner:not([hidden]), .offline-status:not([hidden]), .app-message:not([hidden]) {
+            opacity: 0; translate: 0 8px; scale: 0.97;
+        }
+        .loading-overlay:not([hidden]), .data-error:not([hidden]), .install-gate:not([hidden]), .viewing-note:not([hidden]), .preview-error:not([hidden]) {
+            opacity: 0;
+        }
+    }
+
+    dialog {
+        transition: opacity var(--t-base) ease, translate var(--t-base) var(--ease-out), scale var(--t-base) var(--ease-out), display var(--t-base) allow-discrete, overlay var(--t-base) allow-discrete;
+    }
+    dialog:not([open]) { opacity: 0; translate: 0 10px; scale: 0.97; }
+    dialog.step-big:not([open]) { translate: 0 2.5rem; scale: 1; }
+    dialog::backdrop { transition: opacity var(--t-base) ease, display var(--t-base) allow-discrete, overlay var(--t-base) allow-discrete; }
+    dialog:not([open])::backdrop { opacity: 0; }
+    @starting-style {
+        dialog[open] { opacity: 0; translate: 0 10px; scale: 0.97; }
+        dialog.step-big[open] { translate: 0 2.5rem; scale: 1; }
+        dialog[open]::backdrop { opacity: 0; }
+    }
+}

@@ -85,7 +85,8 @@ const screen = () => document.getElementById('sheet').dataset.screen;
 const type = async (id, text) => { const i = document.getElementById(id); i.focus(); i.value = text; i.dispatchEvent(new Event('input', { bubbles: true })); await wait(250); };
 const buttonByText = (root, text) => [...root.querySelectorAll('button')].find(b => b.offsetParent && b.textContent.trim() === text);
 // Éléments visibles de l'écran courant qui dépassent de la fenêtre
-const overflowing = () => {
+const overflowing = async () => {
+    await wait(400); // les écrans arrivent en fondu avec un léger glissement : on mesure une fois posés
     const out = [];
     document.querySelectorAll('.screen:not([hidden]) *, #sheet').forEach(e => {
         const r = e.getBoundingClientRect();
