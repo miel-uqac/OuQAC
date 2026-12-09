@@ -1,0 +1,166 @@
+/**
+ * ====================================================================
+ * APPLICATION : OùQAC - Outils
+ * FICHIER : e2e-parcours.mjs
+ * RÔLE : Test de bout en bout du parcours public (téléphone puis PC)
+ * ====================================================================
+ * Lance un petit serveur statique et un Chrome sans fenêtre, puis rejoue :
+ * accueil, recherche, fiche, choix du départ, aperçu, guidage, bouton "Arrêter"
+ * (confirmation personnalisée), arrivée, retour à l'accueil.
+ * À chaque écran, on vérifie qu'aucun élément ne dépasse de la fiche ou de la fenêtre.
+ *
+ * Usage : npm run e2e
+ *   CHROME_PATH=/chemin/vers/chrome (par défaut : Google Chrome sur macOS)
+ * Code de sortie 0 si tout passe, 1 sinon. Aucun paquet npm n'est ajouté ;
+ * ce test n'est pas dans `npm test` (il demande Chrome), mais se lance à la main ou en CI.
+ **/
+
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdtempSync, readFileSync, existsSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const TYPES = {
+    '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
+    '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
+    '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.ico': 'image/x-icon'
+};
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+
+function serve() {
+    const server = createServer((req, res) => {
+        let path = decodeURIComponent(req.url.split('?')[0]);
+        if (path.endsWith('/')) path += 'index.html';
+        const file = resolve(ROOT, '.' + path);
+        if (!file.startsWith(ROOT) || !existsSync(file) || !statSync(file).isFile()) { res.writeHead(404); res.end(); return; }
+        res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
+        res.end(readFileSync(file));
+    });
+    return new Promise(done => server.listen(0, '127.0.0.1', () => done(server)));
+}
+
+async function launchChrome(port) {
+    const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(join(tmpdir(), 'ouqac-e2e-'))}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+    let target = null;
+    for (let i = 0; i < 60 && !target; i++) {
+        try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page'); } catch { await sleep(250); }
+    }
+    if (!target) { chrome.kill(); throw new Error(`Chrome introuvable ou non démarré (${CHROME}). Définir CHROME_PATH.`); }
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise(done => ws.addEventListener('open', done));
+    let id = 0;
+    const pending = new Map();
+    const errors = [];
+    ws.addEventListener('message', event => {
+        const message = JSON.parse(event.data);
+        if (message.id && pending.has(message.id)) { pending.get(message.id)(message); pending.delete(message.id); return; }
+        if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
+    });
+    const send = (method, params = {}) => new Promise(done => { const i = ++id; pending.set(i, done); ws.send(JSON.stringify({ id: i, method, params })); });
+    await send('Page.enable');
+    await send('Runtime.enable');
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    return {
+        errors,
+        size: (width, height, mobile) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile }),
+        goto: async url => { await send('Page.navigate', { url }); await sleep(2500); },
+        run: async code => {
+            const result = await send('Runtime.evaluate', { expression: `(async()=>{${code}})()`, awaitPromise: true, returnByValue: true });
+            if (result.result.exceptionDetails) throw new Error(result.result.exceptionDetails.exception?.description || 'erreur de script');
+            return result.result.result.value;
+        },
+        close: () => { ws.close(); chrome.kill(); }
+    };
+}
+
+// Outils exécutés dans la page
+const PAGE_TOOLS = `
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const until = async (test, ms = 6000) => { const end = Date.now() + ms; while (Date.now() < end) { if (test()) return true; await wait(100); } return false; };
+const screen = () => document.getElementById('sheet').dataset.screen;
+const type = async (id, text) => { const i = document.getElementById(id); i.focus(); i.value = text; i.dispatchEvent(new Event('input', { bubbles: true })); await wait(250); };
+const buttonByText = (root, text) => [...root.querySelectorAll('button')].find(b => b.offsetParent && b.textContent.trim() === text);
+// Éléments visibles de l'écran courant qui dépassent de la fenêtre
+const overflowing = () => {
+    const out = [];
+    document.querySelectorAll('.screen:not([hidden]) *, #sheet').forEach(e => {
+        const r = e.getBoundingClientRect();
+        if (!r.width || !r.height || e.closest('[hidden]')) return;
+        let p = e.parentElement, clipped = false;
+        while (p && p.id !== 'sheet') { const o = getComputedStyle(p).overflowY; if (/(auto|scroll)/.test(o)) { const pr = p.getBoundingClientRect(); if (r.bottom > pr.bottom + 1 || r.top < pr.top - 1) clipped = true; break; } p = p.parentElement; }
+        if (!clipped && (r.right > innerWidth + 1 || r.left < -1 || r.bottom > innerHeight + 1 || r.top < -1)) out.push((e.id || e.className || e.tagName) + ' ' + Math.round(r.left) + ',' + Math.round(r.top) + ',' + Math.round(r.right) + ',' + Math.round(r.bottom));
+    });
+    return out.slice(0, 5);
+};
+`;
+
+const failures = [];
+function check(label, ok, detail = '') {
+    console.log(`${ok ? '  ok ' : '  ECHEC'} ${label}${!ok && detail ? ` : ${detail}` : ''}`);
+    if (!ok) failures.push(label);
+}
+
+async function scenario(chrome, base, name, { width, height, mobile }) {
+    console.log(`\n${name} (${width}x${height})`);
+    await chrome.size(width, height, mobile);
+    await chrome.goto(`${base}/communaute/?nosw=1`);
+    const run = code => chrome.run(PAGE_TOOLS + code);
+
+    check('accueil affiché', await run(`return await until(() => screen() === 'home')`));
+    check('accueil sans débordement', JSON.stringify(await run(`return overflowing()`)) === '[]', JSON.stringify(await run(`return overflowing()`)));
+
+    await run(`await type('search-input', 'V2-1460'); return 1`);
+    check('la recherche trouve V2-1460', await run(`return await until(() => document.querySelector('#results button'))`));
+    check('les résultats sont numérotés sur le plan', await run(`return await until(() => document.querySelectorAll('.pin-result').length > 0)`));
+    await run(`document.querySelector('#results button').click(); return 1`);
+    check('fiche du lieu', await run(`return await until(() => screen() === 'place')`));
+    check('fiche sans débordement', JSON.stringify(await run(`return overflowing()`)) === '[]', JSON.stringify(await run(`return overflowing()`)));
+
+    await run(`buttonByText(document, 'Y aller').click(); return 1`);
+    check('choix du départ', await run(`return await until(() => screen() === 'origin')`));
+    check('départ sans débordement', JSON.stringify(await run(`return overflowing()`)) === '[]', JSON.stringify(await run(`return overflowing()`)));
+    await run(`await type('origin-input', 'P1-6350'); return 1`);
+    check('un résultat de départ est proposé', await run(`return await until(() => document.querySelector('#origin-results button'))`));
+    await run(`document.querySelector('#origin-results button').click(); return 1`);
+    check('aperçu du trajet', await run(`return await until(() => screen() === 'preview')`));
+    check('aperçu : étapes listées', await run(`return document.getElementById('preview-steps').children.length > 3`));
+    check('aperçu sans débordement', JSON.stringify(await run(`return overflowing()`)) === '[]', JSON.stringify(await run(`return overflowing()`)));
+
+    await run(`document.getElementById('btn-start').click(); return 1`);
+    check('guidage démarré', await run(`return await until(() => screen() === 'guide')`));
+    check('bouton Arrêter visible', await run(`const b = document.getElementById('btn-stop-guide'); const r = b.getBoundingClientRect(); return !!b.offsetParent && r.bottom <= innerHeight && r.right <= innerWidth`));
+    for (let i = 0; i < 3; i++) await run(`document.getElementById('btn-next').click(); await wait(130); return 1`);
+    await sleep(1200);
+    check('guidage sans débordement après 3 étapes rapides', JSON.stringify(await run(`return overflowing()`)) === '[]', JSON.stringify(await run(`return overflowing()`)));
+
+    // Arrêter : "Continuer" garde le trajet, "Arrêter" l'abandonne
+    await run(`document.getElementById('btn-stop-guide').click(); return 1`);
+    check('confirmation personnalisée ouverte', await run(`return await until(() => document.getElementById('confirm-dialog').open)`));
+    await run(`document.getElementById('confirm-cancel').click(); return 1`);
+    await sleep(300);
+    check('Continuer garde le guidage', await run(`return screen() === 'guide' && !document.getElementById('confirm-dialog').open`));
+    await run(`document.getElementById('btn-stop-guide').click(); await wait(300); document.getElementById('confirm-ok').click(); return 1`);
+    check('Arrêter ramène à l\'accueil', await run(`return await until(() => screen() === 'home')`));
+}
+
+const server = await serve();
+const base = `http://127.0.0.1:${server.address().port}`;
+let chrome = null;
+try {
+    chrome = await launchChrome(9600 + Math.floor(Math.random() * 300));
+    await scenario(chrome, base, 'Téléphone', { width: 390, height: 844, mobile: true });
+    await scenario(chrome, base, 'PC', { width: 1280, height: 720, mobile: false });
+    check('aucune erreur JavaScript', chrome.errors.length === 0, chrome.errors.join(' | '));
+} catch (error) {
+    console.error(error.message);
+    failures.push('exécution');
+} finally {
+    if (chrome) chrome.close();
+    server.close();
+}
+console.log(failures.length === 0 ? '\nParcours complet : tout passe.' : `\n${failures.length} vérification(s) en échec.`);
+process.exit(failures.length === 0 ? 0 : 1);
