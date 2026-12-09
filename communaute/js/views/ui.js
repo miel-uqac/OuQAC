@@ -44,18 +44,72 @@ export function showMessage(text) {
     messageTimer = setTimeout(() => (box.hidden = true), 6000);
 }
 
+const TOAST_ICONS = {
+    info: 'fa-circle-info',
+    success: 'fa-circle-check',
+    warning: 'fa-triangle-exclamation',
+    error: 'fa-circle-exclamation'
+};
+
 export function showToast(text, type = 'info') {
     const container = document.getElementById('toast-container');
     if (!container) return;
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
-    toast.textContent = text;
+    // Les avertissements et erreurs sont annoncés tout de suite par les lecteurs d'écran
+    toast.setAttribute('role', type === 'warning' || type === 'error' ? 'alert' : 'status');
+    const icon = document.createElement('i');
+    icon.className = `fa-solid ${TOAST_ICONS[type] || TOAST_ICONS.info}`;
+    icon.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('span');
+    label.textContent = text;
+    toast.append(icon, label);
     container.appendChild(toast);
     requestAnimationFrame(() => toast.classList.add('visible'));
     setTimeout(() => {
         toast.classList.remove('visible');
         setTimeout(() => toast.remove(), 300);
-    }, 3200);
+    }, type === 'info' || type === 'success' ? 3200 : 5000);
+}
+
+/**
+ * Confirmation dans le style de l'application (remplace window.confirm).
+ * Retourne une promesse : true si on confirme, false si on annule (bouton, Échap ou clic hors de la carte).
+ * Le focus va d'abord sur "Annuler" : une confirmation destructive ne doit pas partir par erreur.
+ */
+export function confirmDialog({ title, text, confirmLabel = 'Confirmer', cancelLabel = 'Annuler', danger = false, icon = 'fa-circle-question' }) {
+    const dialog = document.getElementById('confirm-dialog');
+    if (!dialog || typeof dialog.showModal !== 'function') return Promise.resolve(window.confirm(`${title}\n${text || ''}`));
+    document.getElementById('confirm-title').textContent = title;
+    document.getElementById('confirm-text').textContent = text || '';
+    document.getElementById('confirm-icon').innerHTML = `<i class="fa-solid ${icon}"></i>`;
+    document.getElementById('confirm-icon').classList.toggle('alert-icon-danger', danger);
+    const ok = document.getElementById('confirm-ok');
+    const cancel = document.getElementById('confirm-cancel');
+    ok.textContent = confirmLabel;
+    ok.classList.toggle('btn-danger', danger);
+    ok.classList.toggle('btn-primary', !danger);
+    cancel.textContent = cancelLabel;
+    return new Promise(resolve => {
+        let result = false;
+        const done = value => { result = value; dialog.close(); };
+        const onOk = () => done(true);
+        const onCancel = () => done(false);
+        const onBackdrop = event => { if (event.target === dialog) done(false); };
+        const onClose = () => {
+            ok.removeEventListener('click', onOk);
+            cancel.removeEventListener('click', onCancel);
+            dialog.removeEventListener('click', onBackdrop);
+            dialog.removeEventListener('close', onClose);
+            resolve(result);
+        };
+        ok.addEventListener('click', onOk);
+        cancel.addEventListener('click', onCancel);
+        dialog.addEventListener('click', onBackdrop);
+        dialog.addEventListener('close', onClose);
+        dialog.showModal();
+        cancel.focus();
+    });
 }
 
 // ===================================

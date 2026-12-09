@@ -276,6 +276,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-zoom-in').addEventListener('click', () => map.zoomIn());
     document.getElementById('btn-zoom-out').addEventListener('click', () => map.zoomOut());
     // iOS Safari : le pincement sur l'interface (hors carte) zoomerait la page entière ; la carte garde son propre zoom
+    // iOS fait parfois défiler la page elle-même quand le clavier s'ouvre : on la remet en place pour ne pas
+    // laisser apparaître de bande vide (la fiche et la carte suivent visualViewport, voir viewport.js)
+    window.addEventListener('scroll', () => { if (window.scrollX || window.scrollY) window.scrollTo(0, 0); }, { passive: true });
     document.getElementById('btn-stop-guide').addEventListener('click', stopGuidance);
     document.addEventListener('gesturestart', event => event.preventDefault());
 
@@ -471,8 +474,10 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('btn-follow').hidden = screen !== 'guide';
         // Pendant le guidage, la carte reste dégagée : l'aide revient dès la fin du trajet
         document.getElementById('btn-help').hidden = screen === 'guide';
+        if (screen !== 'home' && screen !== 'origin') hideSearchPins();
         UI.showScreen(screen);
-        sheet.setLevel(level || LEVEL_BY_SCREEN[screen]);
+        // Avec un arrêt, l'aperçu a plus de contenu (3 points, boutons en plus) : il prend toute la hauteur
+        sheet.setLevel(level || (screen === 'preview' && state.finalNode ? 'full' : LEVEL_BY_SCREEN[screen]));
         if (bootDone) refreshInstallUi();
         redraw();
         persistCurrent();
@@ -610,6 +615,7 @@ document.addEventListener('DOMContentLoaded', () => {
         searchClear.hidden = q === '';
         if (q === '') {
             // Champ vide ou vidé : on retrouve toujours les lieux courants
+            hideSearchPins();
             UI.renderSuggestions(resultsBox, getSuggestedPlaces(nodesData()), pickFromSearch, {
                 recents: recentsData(),
                 nearby: nearbyPlaces(),
@@ -623,6 +629,32 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         const matches = searchPlaces(nodesData(), q, isSearchable);
         UI.renderResults(resultsBox, matches, { emptyHint: 'Essaie un autre mot, un numéro de salle ou un mot-clé.', onPick: pickFromSearch });
+        showSearchPins(matches);
+    }
+
+    // Pendant une recherche, le plan reste utile : les résultats du niveau affiché y sont numérotés et la carte
+    // se cadre dessus, au-dessus de la fiche (getFreeRect tient compte de sa hauteur réelle)
+    let searchPinTimer = 0;
+    function hideSearchPins() {
+        clearTimeout(searchPinTimer);
+        Layer.clearSearchPins();
+    }
+    function showSearchPins(matches) {
+        clearTimeout(searchPinTimer);
+        const best = matches[0] ? nodeById(matches[0].id) : null;
+        if (best) {
+            // Le meilleur résultat peut être dans un autre pavillon ou à un autre niveau : on affiche ce plan-là
+            const bestBuilding = buildingOfNode(CONFIG.PLANS, best.userData);
+            const bestFloor = String(best.userData.floor);
+            if (bestBuilding && bestBuilding !== state.currentBuilding) chooseBuilding(bestBuilding);
+            if (bestFloor !== state.currentFloor && getBuildingFloors(CONFIG.PLANS, state.currentBuilding).includes(bestFloor)) showFloor(bestFloor);
+        }
+        const nodes = matches.slice(0, 9)
+            .map(match => nodeById(match.id))
+            .filter(node => node && String(node.userData.floor) === String(state.currentFloor) && buildingOfNode(CONFIG.PLANS, node.userData) === state.currentBuilding);
+        Layer.drawSearchPins(nodes);
+        if (nodes.length === 0) return;
+        searchPinTimer = setTimeout(() => fitLatLngs(nodes.map(node => node.getLatLng()), { maxZoom: 20 }), 420);
     }
 
     function pickFromSearch(data) {
@@ -728,12 +760,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const q = (query || '').trim();
         originClear.hidden = q === '';
         if (q === '') {
+            hideSearchPins();
             // Champ vide ou vidé : suggestions de départ (repères documentés compris)
             UI.renderSuggestions(originResultsBox, getSuggestedPlaces(nodesData()), pickOrigin);
             return;
         }
         const matches = searchPlaces(nodesData(), q, isOriginCandidate);
         UI.renderResults(originResultsBox, matches, { emptyHint: 'Essaie un numéro de salle proche.', onPick: pickOrigin });
+        showSearchPins(matches);
     }
 
     function pickOrigin(data) {
@@ -1064,9 +1098,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Abandon volontaire du guidage en cours : on demande confirmation (un clic par erreur ferait perdre le trajet)
-    function stopGuidance() {
-        if (!window.confirm('Arrêter le guidage et revenir à l\'accueil ? Le trajet en cours sera abandonné.')) return;
-        endTrip();
+    async function stopGuidance() {
+        const confirmed = await UI.confirmDialog({
+            title: 'Arrêter le guidage ?',
+            text: 'Le trajet en cours sera abandonné et tu reviendras à l\'accueil.',
+            confirmLabel: 'Arrêter',
+            cancelLabel: 'Continuer',
+            danger: true,
+            icon: 'fa-hand'
+        });
+        if (confirmed) endTrip();
     }
 
     function endTrip() {

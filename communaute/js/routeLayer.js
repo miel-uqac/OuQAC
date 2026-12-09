@@ -25,6 +25,7 @@ import { iconForStep } from './stepGrouper.js';
 const SELECTION_PANE_Z = 650;
 const routeGroup = L.layerGroup();
 const selectionGroup = L.layerGroup();
+const searchGroup = L.layerGroup();
 
 export function mountLayers() {
     if (!map.getPane('ouqacMarkers')) {
@@ -32,6 +33,7 @@ export function mountLayers() {
     }
     routeGroup.addTo(map);
     selectionGroup.addTo(map);
+    searchGroup.addTo(map);
 }
 
 function nodeAt(id) {
@@ -200,4 +202,16 @@ export function drawSelection({ target, origin, floor }) {
 
 export function clearSelection() {
     selectionGroup.clearLayers();
+}
+
+// Résultats d'une recherche : petits repères numérotés (même ordre que la liste) pour les lieux du niveau affiché
+export function drawSearchPins(nodes) {
+    searchGroup.clearLayers();
+    nodes.forEach((node, index) => {
+        marker(node.getLatLng(), icon(`<b>${index + 1}</b>`, 'pin-result', 26), `Résultat ${index + 1}`).addTo(searchGroup);
+    });
+}
+
+export function clearSearchPins() {
+    searchGroup.clearLayers();
 }

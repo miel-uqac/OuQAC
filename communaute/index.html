@@ -149,6 +149,17 @@
             </div>
         </dialog>
 
+        <!-- Confirmation personnalisée (remplace window.confirm) -->
+        <dialog id="confirm-dialog" class="alert-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+            <div class="alert-icon" id="confirm-icon" aria-hidden="true"><i class="fa-solid fa-circle-question"></i></div>
+            <h2 class="alert-title" id="confirm-title">Confirmer</h2>
+            <p class="alert-text" id="confirm-text"></p>
+            <div class="alert-actions">
+                <button type="button" class="btn btn-ghost" id="confirm-cancel">Annuler</button>
+                <button type="button" class="btn btn-primary" id="confirm-ok">Confirmer</button>
+            </div>
+        </dialog>
+
         <!-- Overlay chargement -->
         <div id="loading-overlay" class="loading-overlay" hidden>
             <div class="loading-spinner" aria-hidden="true"></div>
@@ -157,9 +168,10 @@
 
         <!-- Erreur bloquante -->
         <div id="data-error" class="data-error" hidden>
-            <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
-            <span id="data-error-text"></span>
-            <button id="btn-retry-load" class="btn btn-ghost" type="button">Réessayer</button>
+            <div class="alert-icon alert-icon-warning" aria-hidden="true"><i class="fa-solid fa-plug-circle-xmark"></i></div>
+            <h2 class="alert-title">Chargement impossible</h2>
+            <span id="data-error-text" class="alert-text"></span>
+            <button id="btn-retry-load" class="btn btn-primary" type="button"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Réessayer</button>
         </div>
 
         <!-- Bandeau de téléchargement hors ligne et de mise à jour -->
@@ -303,6 +315,7 @@
                             <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
                             Reprendre le trajet précédent
                         </button>
+                        <div class="foot-secondary">
                         <button type="button" id="btn-change-origin" class="btn btn-ghost btn-wide">
                             <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
                             Changer le départ
@@ -319,6 +332,7 @@
                             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                             Changer la destination
                         </button>
+                        </div>
                     </div>
                 </div>
 
