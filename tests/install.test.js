@@ -9,7 +9,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectEnv, installMode, bannerDue, snoozeUntilFrom, MIN_VISITS, SNOOZE_DAYS, INSTALL_STEPS } from '../communaute/js/install.js';
+import { detectEnv, installMode, bannerDue, gateDue, GATE_SKIPPABLE, snoozeUntilFrom, MIN_VISITS, SNOOZE_DAYS, INSTALL_STEPS } from '../communaute/js/install.js';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
@@ -48,4 +48,23 @@ test('bannerDue respecte les ouvertures minimales et le « Plus tard »', () => 
 
 test('snoozeUntilFrom ajoute SNOOZE_DAYS jours', () => {
     assert.equal(snoozeUntilFrom(0), SNOOZE_DAYS * 86_400_000);
+});
+
+test('gateDue : seulement sur téléphone ou tablette dans un navigateur', () => {
+    const phone = detectEnv({ userAgent: IPHONE }, win(false));
+    const android = detectEnv({ userAgent: ANDROID }, win(false));
+    const desktop = detectEnv({ userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', maxTouchPoints: 0 }, win(false));
+    const installed = detectEnv({ userAgent: IPHONE, standalone: true }, win(true));
+    assert.equal(gateDue({ env: phone }), true);
+    assert.equal(gateDue({ env: android }), true);
+    assert.equal(gateDue({ env: desktop }), false);
+    assert.equal(gateDue({ env: installed }), false);
+});
+
+test('gateDue : désactivé en développement, et levé quand on choisit de continuer', () => {
+    const phone = detectEnv({ userAgent: IPHONE }, win(false));
+    assert.equal(gateDue({ env: phone, disabled: true }), false);
+    assert.equal(GATE_SKIPPABLE, true);
+    assert.equal(gateDue({ env: phone, skipped: true }), false);
+    assert.equal(gateDue({ env: null }), false);
 });

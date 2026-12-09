@@ -34,7 +34,7 @@ import { getMapTapAction, describeLostState, applyNewOrigin, shouldAutoResume, g
 import { getSuggestedPlaces, searchPlaces, isSearchable, isLandmark, landmarkGroup } from '../../shared/js/places.js';
 import { getBuildings, getBuildingFloors, getFloorAvailability, buildingOfNode, buildingAtPoint, nearestBuilding, planPolygon } from '../../shared/js/buildings.js';
 import { parseDestinationParams, parseActionParam, findNodeByName } from '../../shared/js/links.js';
-import { detectEnv, installMode, bannerDue, snoozeUntilFrom, INSTALL_STEPS } from './install.js';
+import { detectEnv, installMode, bannerDue, gateDue, snoozeUntilFrom, INSTALL_STEPS } from './install.js';
 import { loadSession, saveSession, clearSession, loadRecents, saveRecents, loadPrefs, savePrefs } from './persistence.js';
 import { APP_VERSION } from '../../shared/js/version.js';
 import { buildReport, rankNearest, pathLengthMeters, estimateSeconds, formatDuration, addRecent, filterRecents, isOnCampus } from './extras.js';
@@ -232,8 +232,21 @@ document.addEventListener('DOMContentLoaded', () => {
     // Ma position : recentrage seulement, jamais une source de guidage (position approximative, rien n'est envoyé)
     let locateLayer = null;
     let locateTimer = 0;
-    // `auto` : demande faite à l'ouverture (silencieuse en cas d'échec, recentre seulement l'accueil vide)
-    function locate({ auto = false, then = null } = {}) {
+    // `auto` : demande faite à l'ouverture (silencieuse en cas d'échec, recentre seulement l'accueil vide).
+    // Elle ne déclenche JAMAIS la fenêtre d'autorisation du navigateur : sans autorisation déjà accordée, on ne
+    // demande rien (c'était réclamé à chaque ouverture). L'autorisation se donne en touchant "Ma position", ou
+    // par un raccourci "le plus proche" (`ask`), où la position est justement ce que la personne attend.
+    async function geolocationState() {
+        try { return (await navigator.permissions.query({ name: 'geolocation' })).state; } catch { return 'unknown'; }
+    }
+    async function locate({ auto = false, then = null, ask = false } = {}) {
+        if (auto && !ask && navigator.geolocation && await geolocationState() !== 'granted') {
+            if (then) then();
+            return;
+        }
+        readPosition({ auto, then });
+    }
+    function readPosition({ auto, then }) {
         if (!navigator.geolocation) {
             if (!auto) UI.showToast('La position n\'est pas disponible sur cet appareil.', 'warning');
             if (then) then();
@@ -418,8 +431,43 @@ document.addEventListener('DOMContentLoaded', () => {
         // Le bandeau n'apparaît que sur l'accueil, sans bandeau de reprise de trajet
         const resumeShown = !document.getElementById('resume-banner').hidden;
         installBanner.hidden = !(due && state.screen === 'home' && !resumeShown && !installDismissed);
+        refreshInstallGate(mode);
     }
     let installDismissed = false;
+
+    // Écran d'installation obligatoire (voir gateDue dans install.js). ?nosw=1 (développement, tests) le désactive.
+    const installGate = document.getElementById('install-gate');
+    const gateSteps = document.getElementById('gate-steps');
+    const gateInstallBtn = document.getElementById('btn-gate-install');
+    const GATE_SKIP_KEY = 'ouqac.gate.skipped';
+    let gateWasShown = false;
+    function gateSkipped() {
+        try { return sessionStorage.getItem(GATE_SKIP_KEY) === '1'; } catch { return false; }
+    }
+    function refreshInstallGate(mode) {
+        const show = gateDue({ env: detectEnv(navigator, window), skipped: gateSkipped(), disabled: new URLSearchParams(location.search).has('nosw') });
+        installGate.hidden = !show;
+        // Pendant l'écran d'installation, le reste de l'application n'est ni atteignable au clavier ni lu par les lecteurs d'écran
+        ['map', 'sheet', 'top-bar'].forEach(id => { const el = document.getElementById(id); if (el) el.inert = show; });
+        if (!show) { gateWasShown = false; return; }
+        gateSteps.hidden = mode !== 'ios' && mode !== 'menu';
+        gateSteps.replaceChildren(...(INSTALL_STEPS[mode] || []).map(text => {
+            const li = document.createElement('li');
+            li.textContent = text;
+            return li;
+        }));
+        // Sans invite native, le bouton explique plutôt qu'il n'installe : les étapes sont déjà à l'écran
+        gateInstallBtn.hidden = mode !== 'prompt';
+        if (!gateWasShown) {
+            gateWasShown = true;
+            document.getElementById('gate-title').focus();
+        }
+    }
+    document.getElementById('btn-gate-skip').addEventListener('click', () => {
+        try { sessionStorage.setItem(GATE_SKIP_KEY, '1'); } catch { /* stockage indisponible : l'écran reviendra au prochain chargement */ }
+        refreshInstallUi();
+    });
+    gateInstallBtn.addEventListener('click', () => startInstall());
 
     async function startInstall() {
         const mode = currentInstallMode();
@@ -1302,12 +1350,13 @@ document.addEventListener('DOMContentLoaded', () => {
         prefs.visits = (prefs.visits || 0) + 1;
         savePrefs(prefs);
         refreshInstallUi();
-        // Demande de position à l'ouverture (le navigateur affiche sa propre autorisation)
+        // Position à l'ouverture : seulement si l'autorisation est déjà accordée (voir locate)
         const nearestKind = { toilettes: 'Toilettes', ascenseur: 'Ascenseur', sortie: 'Sortie' }[action];
         if (nearestKind && state.screen === 'home') {
             // Raccourci "le plus proche" : on attend la position (ou son refus) puis on ouvre la fiche du lieu
             locate({
                 auto: true,
+                ask: true,
                 then: () => {
                     if (state.screen !== 'home') return;
                     const hit = nearbyPlaces().find(item => item.label.startsWith(nearestKind));

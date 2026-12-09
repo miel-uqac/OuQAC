@@ -440,6 +440,21 @@
             </div>
         </div>
 
+        <!-- Installation obligatoire (téléphones et tablettes dans un navigateur) : écran plein cadre -->
+        <div id="install-gate" class="install-gate" role="dialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-text" hidden>
+            <div class="gate-card">
+                <div class="alert-icon" aria-hidden="true"><i class="fa-solid fa-mobile-screen-button"></i></div>
+                <h2 class="alert-title" id="gate-title" tabindex="-1">Installe OùQAC pour continuer</h2>
+                <p class="alert-text" id="gate-text">L'application installée s'ouvre en plein écran, garde les plans du campus sans réseau et se lance d'un toucher depuis ton écran d'accueil.</p>
+                <ol class="install-steps gate-steps" id="gate-steps" hidden></ol>
+                <button type="button" class="btn btn-primary btn-wide" id="btn-gate-install">
+                    <i class="fa-solid fa-download" aria-hidden="true"></i>
+                    <span id="gate-install-label">Installer l'application</span>
+                </button>
+                <button type="button" class="btn-text gate-skip" id="btn-gate-skip">Continuer dans le navigateur</button>
+            </div>
+        </div>
+
         <!-- Invitation à installer l'application (jamais si déjà installée) -->
         <div id="install-banner" class="resume-banner install-banner" role="region" aria-label="Installer l'application" hidden>
             <div>

@@ -5,7 +5,7 @@
  * fichiers que le service worker doit télécharger avant de s'installer.
  **/
 self.OUQAC_PRECACHE = {
-    version: '69c41569a51e',
+    version: 'c34282a8211a',
     urls: [
         './',
         '../graph/graph.json',

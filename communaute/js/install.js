@@ -16,6 +16,7 @@
  *    manuelles), 'menu' (menu du navigateur) ou 'none' (déjà installée)
  *  - INSTALL_STEPS  les étapes affichées pour 'ios' et 'menu'
  *  - bannerDue(...)  le bandeau doit-il s'afficher maintenant ?
+ *  - gateDue(...)  l'écran d'installation obligatoire doit-il s'afficher ?
  *
  * iOS n'a pas d'invite automatique (pas de beforeinstallprompt) : seul le
  * menu Partager permet d'ajouter l'application, d'où les étapes écrites.
@@ -64,4 +65,19 @@ export function bannerDue({ mode, visits = 0, snoozeUntil = 0, now = Date.now() 
 
 export function snoozeUntilFrom(now = Date.now()) {
     return now + SNOOZE_DAYS * 24 * 60 * 60 * 1000;
+}
+
+// Écran d'installation obligatoire. Aucun navigateur ne permet d'installer une PWA sans un geste de
+// l'utilisateur : le plus qu'on puisse faire est de lui barrer la route jusqu'à ce qu'il installe (ou
+// choisisse explicitement de continuer dans le navigateur). Il ne concerne que les téléphones et
+// tablettes (iOS, Android) ouverts dans un onglet : sur PC et en application installée, jamais.
+// GATE_SKIPPABLE = false retirerait l'échappatoire ; on la garde, car sur un navigateur sans installation
+// possible (Firefox, navigation privée) l'écran bloquerait toute l'application, y compris pour une
+// personne qui cherche son chemin vers un cours.
+export const GATE_SKIPPABLE = true;
+
+export function gateDue({ env, skipped = false, disabled = false }) {
+    if (disabled || !env || env.installed) return false;
+    if (env.kind !== 'ios' && env.kind !== 'android') return false;
+    return !(GATE_SKIPPABLE && skipped);
 }
