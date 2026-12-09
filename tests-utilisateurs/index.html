@@ -27,7 +27,7 @@
         <section class="tu-card">
             <h2>Ce qui se passe</h2>
             <ul>
-                <li>Cinq tâches courtes, environ cinq minutes au total.</li>
+                <li>Quatre tâches courtes, environ quatre minutes au total.</li>
                 <li>Après chaque tâche, une petite question (facile ou difficile).</li>
                 <li>À la fin, un court questionnaire de 10 questions et quelques questions ouvertes.</li>
             </ul>
@@ -63,7 +63,7 @@
     </main>
 
     <script type="module">
-        import { createSession, newSessionId, clear } from './js/collecteur.js';
+        import { createSession, newSessionId, clear, clearAppMemory } from './js/collecteur.js';
 
         // On remet à zéro toute session précédente (une seule session par navigateur)
         clear();
@@ -83,6 +83,7 @@
 
         document.getElementById('btn-commencer').addEventListener('click', () => {
             createSession({ sessionId, mode: 'non-modere', pilote });
+            clearAppMemory(); // départ propre : pas de trajet ni de lieux récents d'un usage précédent
             location.href = `../communaute/?testSession=${encodeURIComponent(sessionId)}`;
         });
     </script>

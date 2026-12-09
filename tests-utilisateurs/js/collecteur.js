@@ -49,6 +49,22 @@ export function clear() {
     localStorage.removeItem(STORAGE_KEY);
 }
 
+// Ce que l'application (PWA) retient d'elle-même entre deux chargements : trajet
+// et fiche en cours (reprise), lieux récents (suggestions de recherche), onglet.
+// À vider avant chaque tâche : sinon la page rechargée rouvrirait la fiche ou le
+// niveau de la tâche précédente et proposerait ses lieux. Les préférences
+// (vibration, contraste) sont gardées : elles ne dépendent pas d'une tâche.
+const APP_MEMORY = { local: ['ouqac.session.v1', 'ouqac.recents.v1'], session: ['ouqac.tab'] };
+
+export function clearAppMemory() {
+    for (const key of APP_MEMORY.local) {
+        try { localStorage.removeItem(key); } catch { /* stockage bloqué : sans gravité */ }
+    }
+    for (const key of APP_MEMORY.session) {
+        try { sessionStorage.removeItem(key); } catch { /* idem */ }
+    }
+}
+
 export function downloadJson(session, filename) {
     const name = filename || `ouqac-test-${session.sessionId}.json`;
     const blob = new Blob([JSON.stringify(session, null, 2)], {

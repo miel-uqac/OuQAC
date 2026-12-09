@@ -1,5 +1,11 @@
 # 02 Tâches et scénarios
 
+> **État sur la branche PWA (2026-12-09) : T5 est suspendue.** L'interface du
+> PWA n'a plus de choix Intérieur / Extérieur : la tâche serait impossible à
+> réussir. Le test proposé compte donc **quatre tâches (T1 à T4)**. T5 reste
+> décrite plus bas et dans `tasks.js` (`enabled: false`) pour être remise si le
+> choix revient. Les autres documents du dossier parlent encore de cinq tâches.
+
 Cinq tâches, formulées en scénarios (contexte + objectif), sans jamais
 indiquer où cliquer. L'ordre est randomisé entre participants pour éviter
 l'effet d'apprentissage sur la première tâche. Durée visée : environ 5

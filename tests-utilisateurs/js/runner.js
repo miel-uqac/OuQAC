@@ -31,7 +31,7 @@
 import { tasks as ALL_TASKS } from './tasks.js';
 import { Chrono } from './chrono.js';
 import { askSeq } from './seq.js';
-import { load, save } from './collecteur.js';
+import { load, save, clearAppMemory } from './collecteur.js';
 import { closeModal, fadeOutPage } from './modal.js';
 import { Trace } from './trace.js';
 
@@ -75,16 +75,10 @@ export async function startRunner() {
 
     const taskButton = createTaskButton();
     taskButton.addEventListener('click', openRecallModal);
-    // Le T prend la place du bouton photo (Scanner / AR, sans effet) dans la
-    // rangée de boutons du bas. Seulement dans ce DOM de test : l'application
-    // elle-même n'est pas modifiée. Repli : coin haut droit.
-    const cameraButton = document.querySelector('.floating-buttons .btn-camera');
-    if (cameraButton) {
-        taskButton.classList.add('tu-task-btn-docked');
-        cameraButton.replaceWith(taskButton);
-    } else {
-        document.body.appendChild(taskButton);
-    }
+    // Le T est ajouté au DOM de test seulement : l'application elle-même n'est
+    // pas modifiée. Il se place dans la colonne des boutons ronds du PWA
+    // (coin haut droit, sous l'en-tête, au-dessus du bouton de localisation).
+    document.body.appendChild(taskButton);
 
     for (let i = 0; i < session.tasksOrder.length; i++) {
         const id = session.tasksOrder[i];
@@ -108,11 +102,13 @@ export async function startRunner() {
 
         // Tâche suivante : on recharge la page pour retrouver la carte
         // comme à la première connexion (aucun panneau ouvert, aucun
-        // itinéraire, étage 0). La session est en localStorage, le runner
+        // itinéraire, niveau 0). Le PWA restaure sinon le trajet, la fiche et le
+        // niveau précédents : on vide sa mémoire juste avant. La session est en localStorage, le runner
         // reprend à la première tâche non faite.
         const remaining = session.tasksOrder.some((tid) => !session.tasks.find((t) => t.id === tid));
         if (remaining) {
             await fadeOutPage();
+            clearAppMemory();
             location.reload();
             return;
         }
