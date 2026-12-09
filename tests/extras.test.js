@@ -10,7 +10,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     haversineMeters, pathLengthMeters, estimateSeconds, formatDuration,
-    addRecent, filterRecents, isOnCampus, MAX_RECENTS, rankNearest, floorGap, buildReport
+    addRecent, filterRecents, isOnCampus, MAX_RECENTS, rankNearest, floorGap, buildReport,
+    clampZoom, zoomFromWheel, zoomFromGestureScale
 } from '../communaute/js/extras.js';
 
 test('haversine : 0,001 degré de latitude vaut environ 111 m', () => {
@@ -101,4 +102,19 @@ test('signalement : contexte du trajet sans donnée personnelle', () => {
     const empty = buildReport({});
     assert.match(empty, /Départ : non choisi/);
     assert.doesNotMatch(empty, /Étape :/);
+});
+
+test('zoomFromWheel : pincer (deltaY négatif) zoome, écarter dézoome, borné', () => {
+    assert.ok(zoomFromWheel(18, -10, 16, 22) > 18);
+    assert.ok(zoomFromWheel(18, 10, 16, 22) < 18);
+    assert.equal(zoomFromWheel(21.9, -100, 16, 22), 22);
+    assert.equal(zoomFromWheel(16.1, 100, 16, 22), 16);
+    assert.equal(zoomFromWheel(18, 0, 16, 22), 18);
+});
+
+test('zoomFromGestureScale : échelle 2 = un niveau de plus, échelle invalide = inchangé', () => {
+    assert.equal(zoomFromGestureScale(18, 2, 16, 22), 19);
+    assert.equal(zoomFromGestureScale(18, 0.5, 16, 22), 17);
+    assert.equal(zoomFromGestureScale(18, 0, 16, 22), 18);
+    assert.equal(clampZoom(30, 16, 22), 22);
 });

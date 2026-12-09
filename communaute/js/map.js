@@ -16,6 +16,7 @@
 
 import { CONFIG } from './config.js';
 import { state } from './state.js';
+import { zoomFromWheel, zoomFromGestureScale } from './extras.js';
 import { createMapInstance, createOverlays, updateFloorOverlays } from '../../shared/js/map.js';
 
 export const map = createMapInstance(CONFIG.MAP_OPTS, null, CONFIG.UQAC_COORDS);
@@ -158,3 +159,54 @@ export function nodeNear(latlng, floor, accept, maxPx = 44) {
     });
     return best;
 }
+
+// ---- Zoom au pincement du trackpad (PC) ----
+// Leaflet traite le pincement comme une molette ordinaire : deltas minuscules, zoom presque nul.
+// On l'intercepte (molette + Ctrl) pour zoomer en continu autour du curseur. Safari de bureau
+// n'envoie pas de molette mais des gestes (gesturestart/gesturechange), gérés plus bas.
+// Seulement avec un pointeur précis : sur écran tactile, Leaflet garde le pincement à deux doigts.
+(function enableTrackpadZoom() {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const container = map.getContainer();
+    const bounds = () => [map.getMinZoom(), map.getMaxZoom()];
+    const pointOf = event => {
+        const rect = container.getBoundingClientRect();
+        return L.point(event.clientX - rect.left, event.clientY - rect.top);
+    };
+
+    let pending = 0;
+    let pendingPoint = null;
+    let frame = 0;
+    container.addEventListener('wheel', event => {
+        if (!event.ctrlKey) return; // molette seule : réglage de Leaflet (wheelPxPerZoomLevel)
+        event.preventDefault();
+        event.stopPropagation();
+        // deltaMode 1 = lignes : on revient en pixels pour garder la même sensibilité
+        pending += event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+        pendingPoint = rotation === 0 ? pointOf(event) : map.getSize().divideBy(2);
+        if (frame) return;
+        // Un seul recalcul toutes les ~16 ms, même si le trackpad envoie plus d'événements
+        frame = setTimeout(() => {
+            frame = 0;
+            const [min, max] = bounds();
+            map.setZoomAround(pendingPoint, zoomFromWheel(map.getZoom(), pending, min, max), { animate: false });
+            pending = 0;
+        }, 16);
+    }, { passive: false, capture: true });
+
+    let gestureStart = null;
+    const onMap = event => container.contains(event.target);
+    document.addEventListener('gesturestart', event => {
+        if (!onMap(event)) return;
+        event.preventDefault();
+        gestureStart = { zoom: map.getZoom() };
+    });
+    document.addEventListener('gesturechange', event => {
+        if (!gestureStart || !onMap(event)) return;
+        event.preventDefault();
+        const [min, max] = bounds();
+        const point = rotation === 0 && Number.isFinite(event.clientX) ? pointOf(event) : map.getSize().divideBy(2);
+        map.setZoomAround(point, zoomFromGestureScale(gestureStart.zoom, event.scale, min, max), { animate: false });
+    });
+    document.addEventListener('gestureend', () => { gestureStart = null; });
+})();

@@ -122,3 +122,21 @@ export function buildReport({ version, origin, destination, stepIndex, stepCount
     lines.push('', 'Ce qui ne marche pas :', '');
     return lines.join('\n');
 }
+
+// Zoom au pincement du trackpad (PC). Chrome et Firefox l'envoient comme une molette avec Ctrl
+// (petits deltaY, plusieurs dizaines par seconde) : on les convertit en niveaux de zoom, en continu.
+// Safari de bureau envoie plutôt un geste avec une échelle cumulée : zoom = départ + log2(échelle).
+export const PINCH_LEVELS_PER_PX = 0.02;
+
+export function clampZoom(zoom, min, max) {
+    return Math.min(Math.max(zoom, min), max);
+}
+
+export function zoomFromWheel(zoom, deltaY, min, max, perPx = PINCH_LEVELS_PER_PX) {
+    return clampZoom(zoom - deltaY * perPx, min, max);
+}
+
+export function zoomFromGestureScale(startZoom, scale, min, max) {
+    if (!(scale > 0)) return clampZoom(startZoom, min, max);
+    return clampZoom(startZoom + Math.log2(scale), min, max);
+}
