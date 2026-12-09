@@ -118,6 +118,7 @@ export function confirmDialog({ title, text, confirmLabel = 'Confirmer', cancelL
 
 export function showScreen(name) {
     if (!SCREENS.includes(name)) return;
+    if (name !== 'guide') lastGuideIndex = null; // le premier affichage d'une étape ne glisse pas
     document.querySelectorAll('.screen[data-screen]').forEach(el => {
         el.hidden = el.getAttribute('data-screen') !== name;
     });
@@ -579,7 +580,25 @@ function chip(iconClass, label) {
 // GUIDAGE
 // ===================================
 
+// Le contenu de l'étape glisse et se fond à chaque changement (vers l'avant ou l'arrière), au lieu d'être remplacé d'un coup
+let lastGuideIndex = null;
+function animateGuideCard(index) {
+    const card = document.getElementById('guide-card');
+    const direction = lastGuideIndex === null || index === lastGuideIndex ? 0 : index > lastGuideIndex ? 1 : -1;
+    lastGuideIndex = index;
+    if (!direction) return;
+    card.style.setProperty('--swap-x', `${direction * 14}px`);
+    card.classList.remove('is-swapping');
+    void card.offsetWidth; // relance l'animation
+    card.classList.add('is-swapping');
+}
+
+export function resetGuideAnimation() {
+    lastGuideIndex = null;
+}
+
 export function renderGuide(step, index, total, { timeText, onPrev, onNext, onOverview, onLost, onArrived, onFloorAck, floorAckLabel }) {
+    animateGuideCard(index);
     document.getElementById('guide-progress').textContent = `Étape ${index + 1} sur ${total}${timeText ? ` · ${timeText}` : ''}`;
     document.getElementById('guide-title').textContent = step.title;
     const detailEl = document.getElementById('guide-detail');

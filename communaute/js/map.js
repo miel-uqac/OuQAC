@@ -22,11 +22,41 @@ import { createMapInstance, createOverlays, updateFloorOverlays } from '../../sh
 export const map = createMapInstance(CONFIG.MAP_OPTS, null, CONFIG.UQAC_COORDS);
 const allOverlays = createOverlays(CONFIG.PLANS);
 
+const FADE_MS = 300;
+const removeTimers = new Map();
+let floorShownOnce = false;
+
 setFloor('0');
 
+// Changement de niveau : les plans se fondent l'un dans l'autre (le plan qui part reste le temps du fondu) au lieu
+// de claquer d'un coup. Le tout premier appel, avant que la carte soit affichée, reste immédiat.
 export function setFloor(floorId) {
     state.currentFloor = String(floorId);
-    updateFloorOverlays(map, allOverlays, CONFIG.PLANS, floorId);
+    if (!floorShownOnce) {
+        floorShownOnce = true;
+        updateFloorOverlays(map, allOverlays, CONFIG.PLANS, floorId);
+        return;
+    }
+    const wanted = new Set(CONFIG.PLANS.filter(plan => String(plan.floor) === state.currentFloor).map(plan => plan.id));
+    Object.entries(allOverlays).forEach(([id, overlay]) => {
+        clearTimeout(removeTimers.get(id));
+        const shown = map.hasLayer(overlay);
+        if (wanted.has(id)) {
+            if (!shown) {
+                overlay.setOpacity(0);
+                overlay.addTo(map);
+                requestAnimationFrame(() => requestAnimationFrame(() => overlay.setOpacity(1)));
+            } else {
+                overlay.setOpacity(1);
+            }
+        } else if (shown) {
+            overlay.setOpacity(0);
+            // Retiré une fois le fondu fini, sauf si ce plan est redevenu celui du niveau affiché entre-temps
+            removeTimers.set(id, setTimeout(() => {
+                if (!CONFIG.PLANS.some(plan => plan.id === id && String(plan.floor) === state.currentFloor)) map.removeLayer(overlay);
+            }, FADE_MS + 40));
+        }
+    });
 }
 
 // Panneau latéral : grand écran ou paysage bas (la fiche n'est plus au bas de l'écran)
