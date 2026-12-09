@@ -72,6 +72,26 @@ html, body {
     display: none;
 }
 
+/* --- Étiquettes des salles (numéro à la place d'un point) --- */
+.room-label-icon {
+    background: none;
+    border: none;
+}
+
+.room-label {
+    display: inline-block;
+    transform: translate(-50%, -50%);
+    padding: 1px 5px;
+    background: #fff;
+    border: 1.5px solid #333;
+    border-radius: 4px;
+    font: 600 11px/1.3 system-ui, sans-serif;
+    color: #222;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    cursor: pointer;
+}
+
 /*------------------------*/
 /*--- Interface Mobile ---*/
 /*------------------------*/

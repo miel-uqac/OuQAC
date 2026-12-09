@@ -10,7 +10,8 @@
  * graphiques (Markers Leaflet) et les données métiers (userData).
  * * FONCTIONS PRINCIPALES :
  * - createNode(lat, lng, existingData) : Génère un Marker Leaflet personnalisé 
- * (un cercle HTML dont la couleur dépend du type de salle). Assigne les données, 
+ * (une étiquette avec le numéro pour les salles, un cercle HTML coloré pour les
+ * autres types). Assigne les données,
  * attache les écouteurs d'événements (clic, drag & drop) et l'ajoute au state.
  * - handleNodeClick(node) : Route l'action selon le mode actif. Si on est en mode 
  * 'node', il sélectionne le nœud. Si on est en mode 'path', il l'utilise pour 
@@ -50,22 +51,17 @@ export function createNode(lat, lng, existingData = null) {
     const floor = existingData ? existingData.floor : state.currentFloor;
     const name = existingData ? existingData.name : "";
 
-    // Création d'une icône personnalisée en forme de cercle
-    const circleIcon = L.divIcon({
-        className: 'custom-node-icon',
-        html: getNodeHtml(type),
-        iconSize: [16, 16],
-        iconAnchor: [8, 8]
-    });
+    const userData = { id, name, type, floor };
 
-    // On crée un Marker standard avec notre icon
+    // On crée un Marker standard avec notre icon (étiquette pour les salles, cercle sinon)
     const marker = L.marker([lat, lng], {
-        icon: circleIcon,
+        icon: buildNodeIcon(userData),
         draggable: true
     }).addTo(map);
+    marker._isRoomIcon = type === 'salle';
 
     // Stockage des données personnalisées dans l'objet marker
-    marker.userData = { id, name, type, floor };
+    marker.userData = userData;
 
     // --- Events ---
     // Clic sur le marker pour l'éditer / Pour créer un chemin
@@ -99,9 +95,35 @@ export function createNode(lat, lng, existingData = null) {
     return marker;
 }
 
-function getNodeHtml(type) {
-    const color = CONFIG.TYPE_COLORS[type] || "#000";
-    return `<div style="background-color: ${color}; width: 12px; height: 12px; border: 2px solid black; border-radius: 50%; display: flex; align-items: center; justify-content: center;"></div>`;
+// Texte affiché sur l'étiquette d'une salle ("?" tant qu'elle n'a pas de nom)
+function getRoomLabel(data) {
+    return (data.name || '').trim() || '?';
+}
+
+function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
+// Les salles affichent leur numéro ; les autres types gardent un cercle.
+// Dans les deux cas, le premier <div> de l'icône porte la couleur et la bordure,
+// ce sur quoi refreshNodeStyle() et pathController.js s'appuient.
+function buildNodeIcon(data) {
+    const color = CONFIG.TYPE_COLORS[data.type] || "#000";
+    if (data.type === 'salle') {
+        return L.divIcon({
+            className: 'room-label-icon',
+            html: `<div class="room-label" style="background-color: ${color}; border: 2px solid black;">${escapeHtml(getRoomLabel(data))}</div>`,
+            iconSize: null // dimensionnée par le CSS, centrée via translate(-50%, -50%)
+        });
+    }
+    return L.divIcon({
+        className: 'custom-node-icon',
+        html: `<div style="background-color: ${color}; width: 12px; height: 12px; border: 2px solid black; border-radius: 50%; display: flex; align-items: center; justify-content: center;"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+    });
 }
 
 export function handleNodeClick(node) {
@@ -129,12 +151,26 @@ export function selectNode(node) {
 
 export function refreshNodeStyle(node, isSelected) {
     const color = CONFIG.TYPE_COLORS[node.userData.type] || "#000";
+    const isRoom = node.userData.type === 'salle';
+
+    // Si le type passe de/vers "salle", la forme change : on reconstruit l'icône
+    if (node._isRoomIcon !== isRoom) {
+        node.setIcon(buildNodeIcon(node.userData));
+        node._isRoomIcon = isRoom;
+    }
+
     const div = node.getElement()?.querySelector('div');
     if (div) {
         div.style.backgroundColor = color;
         div.style.border = isSelected ? "3px solid white" : "2px solid black";
         if (isSelected) div.style.boxShadow = "0 0 5px rgba(0,0,0,0.5)";
-        else div.style.boxShadow = "none";
+        else div.style.boxShadow = isRoom ? "0 1px 3px rgba(0,0,0,0.35)" : "none";
+
+        // Salle : on met à jour le numéro affiché (le nom peut changer en direct)
+        if (isRoom) {
+            div.textContent = getRoomLabel(node.userData);
+            return;
+        }
 
         // Vérification des chemins inter-étages ---
         const hasInterfloor = state.paths.some(p => {

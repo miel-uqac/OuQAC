@@ -30,19 +30,38 @@ import { map } from '../map.js';
 import { CONFIG } from '../config.js';
 import { state } from '../state.js';
 
+// Échappe le texte inséré dans le HTML de l'icône
+function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
 // Fonction pour dessiner le noeud
 export function renderNode(nodeData, onRoomClick) {
     const color = CONFIG.TYPE_COLORS[nodeData.type] || "#000";
     
-    const circleIcon = L.divIcon({
-        className: 'custom-node-icon',
-        html: `<div style="background-color: ${color}; width: 10px; height: 10px; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 3px rgba(0,0,0,0.5);"></div>`,
-        iconSize: [14, 14],
-        iconAnchor: [7, 7]
-    });
+    let icon;
+    if (nodeData.type === 'salle') {
+        // Les salles affichent leur numéro au lieu d'un point.
+        // iconSize: null laisse le CSS dimensionner l'étiquette ; elle est
+        // recentrée sur la coordonnée par un translate(-50%, -50%) dans style.css.
+        icon = L.divIcon({
+            className: 'room-label-icon',
+            html: `<span class="room-label" style="border-color: ${color};">${escapeHtml(nodeData.name || '')}</span>`,
+            iconSize: null
+        });
+    } else {
+        icon = L.divIcon({
+            className: 'custom-node-icon',
+            html: `<div style="background-color: ${color}; width: 10px; height: 10px; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 3px rgba(0,0,0,0.5);"></div>`,
+            iconSize: [14, 14],
+            iconAnchor: [7, 7]
+        });
+    }
 
     const marker = L.marker([nodeData.lat, nodeData.lng], {
-        icon: circleIcon,
+        icon,
         interactive: nodeData.type === 'salle'
     });
 
