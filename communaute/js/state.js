@@ -20,6 +20,8 @@ export const state = {
     screen: 'home',
     // D'où l'on est arrivé dans "D'où pars-tu ?" : new, change, lost
     originMode: 'new',
+    // Arrêt intermédiaire : endNode est alors l'arrêt, finalNode la destination finale
+    finalNode: null,
 
     // Trajet en cours mis de côté pendant la recherche d'un nouveau départ ({ startNode, stepIndex, noStairs })
     previousTrip: null,

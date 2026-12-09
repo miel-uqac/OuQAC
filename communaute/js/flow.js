@@ -32,13 +32,14 @@ export function getMapTapAction(screen) {
 /**
  * Écran atteint par "Retour".
  * originMode précise d'où l'on est venu dans "D'où pars-tu ?" :
- * 'new' (depuis la fiche), 'change' (depuis l'aperçu), 'lost' (depuis "Je me suis perdu").
+ * 'new' (depuis la fiche), 'change' (depuis l'aperçu), 'stop' (choix d'un arrêt, depuis l'aperçu),
+ * 'lost' (depuis "Je me suis perdu").
  */
 export function getBackTarget(screen, originMode = 'new') {
     switch (screen) {
         case 'place': return 'home';
         case 'origin':
-            if (originMode === 'change') return 'preview';
+            if (originMode === 'change' || originMode === 'stop') return 'preview';
             if (originMode === 'lost') return 'lost';
             return 'place';
         case 'preview': return 'place';
@@ -96,7 +97,7 @@ export function getPersistedScreen(screen, originMode = 'new', tripAtRisk = fals
     if (screen === 'lost') return 'guide';
     if (screen === 'origin') {
         if (originMode === 'lost') return 'guide';
-        if (originMode === 'change') return 'preview';
+        if (originMode === 'change' || originMode === 'stop') return 'preview';
         return 'place';
     }
     if (screen === 'preview' && tripAtRisk) return 'guide';

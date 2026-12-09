@@ -1028,6 +1028,10 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
 
 .resume-actions { display: flex; gap: 8px; }
 
+.install-banner span { white-space: normal; }
+.install-steps { margin: 0.25rem 0 0.75rem; padding-left: 1.25rem; color: var(--ink-2, var(--ink)); font-size: 0.9375rem; }
+.install-steps li { margin-bottom: 0.35rem; }
+
 .resume-actions .btn { padding: 10px 14px; font-size: 0.875rem; min-height: 40px; }
 
 /* ==========================================================================
@@ -1327,3 +1331,6 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
 .help-details summary::after { content: "+"; margin-left: auto; font-size: 1.4rem; font-weight: 400; }
 .help-details[open] summary::after { content: "\2212"; }
 .help-details summary::-webkit-details-marker { display: none; }
+
+/* Arrêt intermédiaire : la destination finale suit l'arrêt dans l'aperçu */
+.route-then { color: var(--ink-3); }

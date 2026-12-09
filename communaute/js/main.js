@@ -31,9 +31,10 @@ import { bindViewport } from './viewport.js';
 import { groupSteps } from './stepGrouper.js';
 import { getConfirmedNodeIndex, getStepRange } from './progress.js';
 import { getMapTapAction, describeLostState, applyNewOrigin, shouldAutoResume, getPersistedScreen, getPopAction } from './flow.js';
-import { getSuggestedPlaces, matchesSearch, isSearchable, isLandmark, landmarkGroup } from '../../shared/js/places.js';
+import { getSuggestedPlaces, searchPlaces, isSearchable, isLandmark, landmarkGroup } from '../../shared/js/places.js';
 import { getBuildings, getBuildingFloors, getFloorAvailability, buildingOfNode, buildingAtPoint, nearestBuilding, planPolygon } from '../../shared/js/buildings.js';
-import { parseDestinationParams, findNodeByName } from '../../shared/js/links.js';
+import { parseDestinationParams, parseActionParam, findNodeByName } from '../../shared/js/links.js';
+import { detectEnv, installMode, bannerDue, snoozeUntilFrom, INSTALL_STEPS } from './install.js';
 import { loadSession, saveSession, clearSession, loadRecents, saveRecents, loadPrefs, savePrefs } from './persistence.js';
 import { APP_VERSION } from '../../shared/js/version.js';
 import { buildReport, rankNearest, pathLengthMeters, estimateSeconds, formatDuration, addRecent, filterRecents, isOnCampus } from './extras.js';
@@ -232,9 +233,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let locateLayer = null;
     let locateTimer = 0;
     // `auto` : demande faite à l'ouverture (silencieuse en cas d'échec, recentre seulement l'accueil vide)
-    function locate({ auto = false } = {}) {
+    function locate({ auto = false, then = null } = {}) {
         if (!navigator.geolocation) {
             if (!auto) UI.showToast('La position n\'est pas disponible sur cet appareil.', 'warning');
+            if (then) then();
             return;
         }
         if (!auto) UI.showToast('Recherche de ta position…');
@@ -243,6 +245,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const campus = { lat: CONFIG.UQAC_COORDS[0], lng: CONFIG.UQAC_COORDS[1] };
             if (!isOnCampus(here, campus)) {
                 if (!auto) UI.showToast('Tu sembles hors du campus : la carte reste en place.', 'warning');
+                if (then) then();
                 return;
             }
             userPos = here;
@@ -254,14 +257,19 @@ document.addEventListener('DOMContentLoaded', () => {
             clearTimeout(locateTimer);
             locateTimer = setTimeout(() => { if (locateLayer) { map.removeLayer(locateLayer); locateLayer = null; } }, 60000);
             // À l'ouverture, on ne déplace la carte que si l'utilisateur n'a rien commencé (accueil, recherche vide)
-            if (auto && (state.screen !== 'home' || searchInput.value.trim() !== '')) return;
+            if (auto && (state.screen !== 'home' || searchInput.value.trim() !== '')) {
+                if (then) then();
+                return;
+            }
             const near = nearestBuilding(CONFIG.PLANS, here);
             if (near) setBuilding(near);
             focusOn(L.latLng(here.lat, here.lng), { zoom: 19 });
             UI.announce('Carte centrée sur ta position approximative.');
             if (!auto) UI.showToast('Position approximative, à utiliser comme repère visuel.');
+            if (then) then();
         }, error => {
             if (!auto) UI.showToast(error && error.code === 1 ? 'Position refusée : autorise-la dans les réglages du navigateur.' : 'Position introuvable pour le moment.', 'warning');
+            if (then) then();
         }, { enableHighAccuracy: true, timeout: 9000, maximumAge: 2000 });
     }
     document.getElementById('btn-locate').addEventListener('click', () => locate());
@@ -374,6 +382,71 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     helpDialog.addEventListener('close', () => document.getElementById('btn-help').focus());
 
+    // ----------------------------------------------------------------
+    // INSTALLATION (ajout à l'écran d'accueil)
+    // ----------------------------------------------------------------
+    // Chrome et Android : invite native retenue jusqu'au geste de l'utilisateur ; iPhone : étapes écrites
+    let installPrompt = null;
+    const installBanner = document.getElementById('install-banner');
+    const installSection = document.getElementById('install-section');
+    const installBtn = document.getElementById('btn-install');
+    const installSteps = document.getElementById('install-steps');
+
+    function currentInstallMode() {
+        return installMode(detectEnv(navigator, window), Boolean(installPrompt));
+    }
+
+    function refreshInstallUi() {
+        const mode = currentInstallMode();
+        installSection.hidden = mode === 'none';
+        installBtn.hidden = mode !== 'prompt';
+        installSteps.hidden = mode !== 'ios' && mode !== 'menu';
+        installSteps.replaceChildren(...(INSTALL_STEPS[mode] || []).map(text => {
+            const li = document.createElement('li');
+            li.textContent = text;
+            return li;
+        }));
+        const due = bannerDue({ mode, visits: prefs.visits || 0, snoozeUntil: prefs.installSnoozeUntil || 0 });
+        // Le bandeau n'apparaît que sur l'accueil, sans bandeau de reprise de trajet
+        const resumeShown = !document.getElementById('resume-banner').hidden;
+        installBanner.hidden = !(due && state.screen === 'home' && !resumeShown && !installDismissed);
+    }
+    let installDismissed = false;
+
+    async function startInstall() {
+        const mode = currentInstallMode();
+        if (mode === 'prompt' && installPrompt) {
+            const event = installPrompt;
+            installPrompt = null; // l'invite native ne sert qu'une fois
+            event.prompt();
+            try { await event.userChoice; } catch { /* refus ou fermeture : rien à faire */ }
+            refreshInstallUi();
+            return;
+        }
+        // Pas d'invite native : on ouvre l'aide, sur les étapes d'installation
+        document.getElementById('btn-help').click();
+        installSection.scrollIntoView({ block: 'start' });
+    }
+
+    window.addEventListener('beforeinstallprompt', event => {
+        event.preventDefault();
+        installPrompt = event;
+        refreshInstallUi();
+    });
+    window.addEventListener('appinstalled', () => {
+        installPrompt = null;
+        refreshInstallUi();
+        UI.showToast('OùQAC est installée.');
+    });
+    installBtn.addEventListener('click', startInstall);
+    document.getElementById('btn-install-banner').addEventListener('click', startInstall);
+    document.getElementById('btn-install-later').addEventListener('click', () => {
+        installDismissed = true;
+        prefs.installSnoozeUntil = snoozeUntilFrom();
+        savePrefs(prefs);
+        refreshInstallUi();
+    });
+
     UI.bindMenuKeys();
     document.getElementById('btn-building-picker').addEventListener('click', () => UI.toggleMenu('building'));
     document.getElementById('btn-floor-picker').addEventListener('click', () => UI.toggleMenu('floor'));
@@ -395,6 +468,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('btn-help').hidden = screen === 'guide';
         UI.showScreen(screen);
         sheet.setLevel(level || LEVEL_BY_SCREEN[screen]);
+        if (bootDone) refreshInstallUi();
         redraw();
         persistCurrent();
         if (screen === 'home') dropHistoryEntry();
@@ -408,6 +482,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const prev = state.previousTrip;
         saveSession({
             destinationId: state.endNode ? state.endNode.userData.id : null,
+            finalId: state.finalNode ? state.finalNode.userData.id : null,
             originId: prev ? prev.startNode.userData.id : (state.startNode ? state.startNode.userData.id : null),
             noStairs: prev ? prev.noStairs : state.noStairs,
             screen: getPersistedScreen(state.screen, state.originMode, Boolean(prev)),
@@ -541,8 +616,8 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             return;
         }
-        const matches = nodesData().filter(d => d && isSearchable(d) && matchesSearch(d, q)).slice(0, 50);
-        UI.renderResults(resultsBox, matches, { emptyHint: 'Essaie sans tiret, sans espace ou un mot-clé.', onPick: pickFromSearch });
+        const matches = searchPlaces(nodesData(), q, isSearchable);
+        UI.renderResults(resultsBox, matches, { emptyHint: 'Essaie un autre mot, un numéro de salle ou un mot-clé.', onPick: pickFromSearch });
     }
 
     function pickFromSearch(data) {
@@ -567,6 +642,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Retour à l'accueil : la recherche est restituée telle qu'elle était (texte, résultats, défilement)
     function showHome({ restore = true } = {}) {
         state.previousTrip = null;
+        state.finalNode = null;
         state.targetNode = null;
         state.endNode = null;
         state.startNode = null;
@@ -619,6 +695,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         blurActive();
         state.startNode = null;
+        state.finalNode = null;
         clearRoute();
         showPlace(node);
     }
@@ -650,7 +727,7 @@ document.addEventListener('DOMContentLoaded', () => {
             UI.renderSuggestions(originResultsBox, getSuggestedPlaces(nodesData()), pickOrigin);
             return;
         }
-        const matches = nodesData().filter(d => d && isOriginCandidate(d) && matchesSearch(d, q)).slice(0, 50);
+        const matches = searchPlaces(nodesData(), q, isOriginCandidate);
         UI.renderResults(originResultsBox, matches, { emptyHint: 'Essaie un numéro de salle proche.', onPick: pickOrigin });
     }
 
@@ -661,6 +738,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function openOrigin(mode) {
         state.originMode = mode;
+        const stop = mode === 'stop';
+        document.getElementById('origin-title').textContent = stop ? 'Où veux-tu t\'arrêter ?' : 'D\'où pars-tu ?';
+        document.querySelector('.origin-hint').textContent = stop
+            ? 'Choisis une salle ou un repère, ou touche-le sur le plan. Tu continueras ensuite vers ta destination.'
+            : 'Choisis une salle ou un repère, ou touche-le sur le plan. Pas de GPS à l\'intérieur des pavillons.';
+        originInput.placeholder = stop ? 'Salle, repère ou lieu d\'arrêt' : 'Salle, repère ou lieu de départ';
+        originInput.setAttribute('aria-label', stop ? 'Chercher l\'arrêt' : 'Chercher le départ');
         originInput.value = '';
         renderOriginResults('');
         originResultsBox.parentElement.scrollTop = 0;
@@ -680,6 +764,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Le départ change ; la destination, la préférence "sans escalier" restent
     function chooseOrigin(node) {
         if (!node) return;
+        if (state.originMode === 'stop') {
+            chooseStop(node);
+            return;
+        }
         if (!state.endNode) {
             UI.showToast('Choisis d\'abord une destination.', 'warning');
             showHome();
@@ -746,13 +834,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 openPreview();
             },
             onChangeOrigin: () => openOrigin('change'),
+            onAddStop: () => openOrigin('stop'),
+            onRemoveStop: state.finalNode ? removeStop : null,
             onChangeDestination: () => {
                 state.startNode = null;
                 clearRoute();
                 showHome();
             }
         };
-        const base = { origin: startData, destination: endData, noStairs: state.noStairs };
+        const base = { origin: startData, destination: endData, finalDestination: state.finalNode ? dataOf(state.finalNode) : null, noStairs: state.noStairs };
 
         if (startData && endData && startData.id === endData.id) {
             clearRoute();
@@ -803,7 +893,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function startGuide() {
         if (!state.groupedSteps || state.groupedSteps.length === 0) return;
         state.previousTrip = null;
-        rememberDestination(state.endNode);
+        rememberDestination(state.finalNode || state.endNode);
         state.stepIndex = 0;
         goTo('guide');
         renderCurrentStep();
@@ -920,9 +1010,52 @@ document.addEventListener('DOMContentLoaded', () => {
     // ----------------------------------------------------------------
     function openArrived() {
         buzz([60, 40, 60]);
-        UI.renderArrived(dataOf(state.endNode), { onEnd: endTrip });
+        UI.renderArrived(dataOf(state.endNode), {
+            onEnd: endTrip,
+            next: state.finalNode ? { name: dataOf(state.finalNode).name, onContinue: continueToFinal } : null
+        });
         goTo('arrived');
         frame('campus');
+    }
+
+    // Arrêt intermédiaire : le trajet vers l'arrêt est un trajet normal ; à l'arrivée on enchaîne
+    // avec un second trajet, de l'arrêt vers la destination finale (même préférence « sans escalier »)
+    function chooseStop(node) {
+        blurActive();
+        const final = state.finalNode || state.endNode;
+        if (state.startNode && node.userData.id === state.startNode.userData.id) {
+            UI.showToast('L\'arrêt est ton point de départ.', 'warning');
+            return;
+        }
+        if (node.userData.id === final.userData.id) {
+            UI.showToast('L\'arrêt est déjà ta destination.', 'warning');
+            return;
+        }
+        state.finalNode = final;
+        state.endNode = node;
+        state.targetNode = node;
+        state.originMode = 'new';
+        openPreview();
+    }
+
+    function removeStop() {
+        if (!state.finalNode) return;
+        state.endNode = state.finalNode;
+        state.targetNode = state.finalNode;
+        state.finalNode = null;
+        openPreview();
+    }
+
+    function continueToFinal() {
+        const final = state.finalNode;
+        if (!final) return;
+        state.startNode = state.endNode;
+        state.endNode = final;
+        state.targetNode = final;
+        state.finalNode = null;
+        state.originMode = 'new';
+        state.previousTrip = null;
+        openPreview();
     }
 
     function endTrip() {
@@ -948,9 +1081,12 @@ document.addEventListener('DOMContentLoaded', () => {
             showHome();
         } else if (target === 'place') {
             // On quitte l'aperçu ou le choix du départ : le trajet calculé est abandonné
+            // Avec un arrêt, la fiche est celle de la destination finale : l'arrêt est abandonné
+            const back = state.finalNode || state.targetNode || state.endNode;
             state.startNode = null;
+            state.finalNode = null;
             clearRoute();
-            showPlace(state.targetNode || state.endNode);
+            showPlace(back);
         } else if (target === 'preview') {
             openPreview();
         } else if (target === 'lost') {
@@ -991,7 +1127,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!end) return false;
         state.endNode = end;
         state.targetNode = end;
+        state.finalNode = session.finalId ? nodeById(session.finalId) : null;
         state.noStairs = !!session.noStairs;
+        // Arrêt atteint puis rechargement : on enchaîne vers la destination finale
+        if (session.screen === 'arrived' && state.finalNode) {
+            continueToFinal();
+            return true;
+        }
         const start = nodeById(session.originId);
         state.startNode = start;
         if (start && session.screen === 'guide') {
@@ -1055,6 +1197,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!to) missing.push(link.vers);
         }
         if (missing.length > 0) UI.showMessage(`Lieu introuvable : ${missing.join(', ')}`);
+        // Raccourci de l'icône (appui long) : seulement sans lien de trajet explicite
+        const action = link.depuis || link.vers ? null : parseActionParam(window.location.search);
 
         // Rechargement d'un lien direct pendant un guidage de la même session : on reprend le trajet en cours
         const saved = loadSession();
@@ -1076,6 +1220,12 @@ document.addEventListener('DOMContentLoaded', () => {
             openPreview();
         } else if (to) {
             showPlace(to);
+        } else if (action === 'reprendre') {
+            const session = loadSession();
+            if (!session || !session.destinationId || !restoreSession(session)) {
+                clearSession();
+                UI.showToast('Aucun trajet à reprendre.');
+            }
         } else {
             const session = loadSession();
             let sameTab = false;
@@ -1096,8 +1246,26 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch { /* ignoré */ }
         syncBuilding();
         bootDone = true;
+        // Compte des ouvertures (une par chargement) : le bandeau d'installation attend la deuxième
+        prefs.visits = (prefs.visits || 0) + 1;
+        savePrefs(prefs);
+        refreshInstallUi();
         // Demande de position à l'ouverture (le navigateur affiche sa propre autorisation)
-        locate({ auto: true });
+        const nearestKind = { toilettes: 'Toilettes', ascenseur: 'Ascenseur', sortie: 'Sortie' }[action];
+        if (nearestKind && state.screen === 'home') {
+            // Raccourci "le plus proche" : on attend la position (ou son refus) puis on ouvre la fiche du lieu
+            locate({
+                auto: true,
+                then: () => {
+                    if (state.screen !== 'home') return;
+                    const hit = nearbyPlaces().find(item => item.label.startsWith(nearestKind));
+                    if (hit) openPlace(nodeById(hit.data.id));
+                    else UI.showToast('Aucun lieu de ce type dans ce pavillon.', 'warning');
+                }
+            });
+        } else {
+            locate({ auto: true });
+        }
     }
 
     // Premier chargement ou nouvelle tentative : le lien direct et le trajet enregistré sont traités une fois les données prêtes

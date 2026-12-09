@@ -76,6 +76,64 @@ export function matchesSearch(node, query) {
     });
 }
 
+// Distance d'édition (insertion, suppression, substitution, et inversion de deux lettres voisines,
+// la faute de frappe la plus courante : "cafeteira"). Petites chaînes seulement.
+export function editDistance(a, b) {
+    if (a === b) return 0;
+    if (a.length === 0) return b.length;
+    if (b.length === 0) return a.length;
+    const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)];
+    for (let i = 1; i <= a.length; i++) {
+        const row = [i];
+        for (let j = 1; j <= b.length; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            row[j] = Math.min(rows[i - 1][j] + 1, row[j - 1] + 1, rows[i - 1][j - 1] + cost);
+            if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+                row[j] = Math.min(row[j], rows[i - 2][j - 2] + 1);
+            }
+        }
+        rows.push(row);
+    }
+    return rows[a.length][b.length];
+}
+
+// Erreurs tolérées selon la longueur du mot tapé : aucune sous 4 lettres (trop de faux
+// positifs), une jusqu'à 7 lettres, deux au-delà.
+function allowedTypos(length) {
+    if (length < 4) return 0;
+    return length <= 7 ? 1 : 2;
+}
+
+// Un mot tapé ressemble-t-il à un mot du lieu ? Les mots contenant un chiffre doivent être
+// exacts (V2-1450 et V2-1451 sont deux salles différentes). Sinon on compare au mot entier
+// et à son début (pour qu'une saisie en cours, "cafete", reste tolérante).
+function wordsClose(typed, word) {
+    if (/\d/.test(typed) || /\d/.test(word)) return word.startsWith(typed);
+    const max = allowedTypos(typed.length);
+    if (max === 0) return word.startsWith(typed);
+    if (editDistance(typed, word) <= max) return true;
+    return editDistance(typed, word.slice(0, typed.length)) <= max;
+}
+
+// Recherche tolérante aux fautes : chaque mot tapé doit ressembler à un mot du nom ou d'un mot-clé.
+export function matchesFuzzy(node, query) {
+    const typed = normalizeText(query).split(/[^a-z0-9]+/).filter(Boolean);
+    if (typed.length === 0 || !node) return false;
+    const words = [node.name, ...(Array.isArray(node.keywords) ? node.keywords : [])]
+        .flatMap(text => normalizeText(text).split(/[^a-z0-9]+/))
+        .filter(Boolean);
+    return typed.every(t => words.some(w => wordsClose(t, w)));
+}
+
+// Résultats d'une recherche : d'abord les correspondances exactes ; la tolérance aux fautes ne
+// sert que si rien n'a été trouvé (sinon elle noierait de bons résultats sous du bruit).
+export function searchPlaces(nodes, query, accept = () => true, limit = 50) {
+    const pool = (Array.isArray(nodes) ? nodes : []).filter(node => node && accept(node));
+    const exact = pool.filter(node => matchesSearch(node, query));
+    if (exact.length > 0) return exact.slice(0, limit);
+    return pool.filter(node => matchesFuzzy(node, query)).slice(0, limit);
+}
+
 // Types de nœuds que l'on peut chercher comme destination
 const SEARCHABLE_TYPES = ['salle', 'wc'];
 

@@ -33,6 +33,7 @@ test('choisir le départ sur la carte ne remplace pas la destination', () => {
 test('Retour : aperçu vers fiche, changement de départ vers aperçu, perdu vers guidage', () => {
     assert.equal(getBackTarget('preview'), 'place');
     assert.equal(getBackTarget('origin', 'change'), 'preview');
+    assert.equal(getBackTarget('origin', 'stop'), 'preview');
     assert.equal(getBackTarget('origin', 'new'), 'place');
     assert.equal(getBackTarget('origin', 'lost'), 'lost');
     assert.equal(getBackTarget('lost'), 'guide');
@@ -62,6 +63,7 @@ test('recherche d\'un nouveau départ pendant le guidage : le rechargement repre
     assert.equal(getPersistedScreen('lost', 'new'), 'guide');
     assert.equal(getPersistedScreen('preview', 'change', true), 'guide');
     assert.equal(getPersistedScreen('origin', 'change'), 'preview');
+    assert.equal(getPersistedScreen('origin', 'stop'), 'preview');
     assert.equal(getPersistedScreen('preview', 'new', false), 'preview');
 });
 

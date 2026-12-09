@@ -414,9 +414,14 @@ export function renderPlaceCard(node, { onClose, onGo }) {
  * mode : 'ok' (trajet calculé), 'noroute' (aucun chemin), 'same' (départ = destination).
  * Les actions de pied de fiche suivent le mode : démarrer seulement si le trajet existe.
  */
-export function renderPreview({ origin, destination, groupedSteps, warning, noStairs, mode, durationText, vibrate }, handlers) {
+export function renderPreview({ origin, destination, finalDestination, groupedSteps, warning, noStairs, mode, durationText, vibrate }, handlers) {
     document.getElementById('preview-from').textContent = origin ? origin.name : '—';
     document.getElementById('preview-to').textContent = destination ? destination.name : '—';
+    // Avec un arrêt, la destination affichée est l'arrêt ; la destination finale suit
+    document.getElementById('preview-final-row').hidden = !finalDestination;
+    document.getElementById('preview-final-sep').hidden = !finalDestination;
+    document.getElementById('preview-final').textContent = finalDestination ? finalDestination.name : '';
+    document.getElementById('preview-title').textContent = finalDestination ? 'Aperçu : première partie' : 'Aperçu du trajet';
 
     const timeEl = document.getElementById('preview-time');
     timeEl.hidden = !durationText;
@@ -484,6 +489,15 @@ export function renderPreview({ origin, destination, groupedSteps, warning, noSt
     btnResumePrev.onclick = handlers.onResumePrevious || null;
     btnOrigin.onclick = handlers.onChangeOrigin;
     btnDest.onclick = handlers.onChangeDestination;
+
+    // Arrêt intermédiaire : proposé seulement sur un trajet valide, hors reprise d'un trajet précédent
+    const btnAddStop = document.getElementById('btn-add-stop');
+    const btnRemoveStop = document.getElementById('btn-remove-stop');
+    btnAddStop.hidden = mode !== 'ok' || Boolean(handlers.onResumePrevious) || !handlers.onAddStop;
+    document.getElementById('btn-add-stop-label').textContent = finalDestination ? 'Changer l\'arrêt' : 'Ajouter un arrêt';
+    btnRemoveStop.hidden = !finalDestination || !handlers.onRemoveStop;
+    btnAddStop.onclick = handlers.onAddStop || null;
+    btnRemoveStop.onclick = handlers.onRemoveStop || null;
 }
 
 function chip(iconClass, label) {
@@ -552,9 +566,23 @@ export function renderLost({ name, floor, isStart }, { onResume, onChangeOrigin 
 // ARRIVÉE
 // ===================================
 
-export function renderArrived(node, { onEnd }) {
+// next : { name, onContinue } quand un arrêt est atteint et que la destination finale reste à rejoindre
+export function renderArrived(node, { onEnd, next = null }) {
     document.getElementById('arrived-name').textContent = node ? node.name : '—';
-    document.getElementById('btn-end').onclick = onEnd;
+    document.getElementById('arrived-title').textContent = next ? 'Arrêt atteint' : 'Tu es arrivé(e)';
+    const btnContinue = document.getElementById('btn-continue');
+    btnContinue.hidden = !next;
+    if (next) {
+        document.getElementById('btn-continue-label').textContent = `Continuer vers ${next.name}`;
+        btnContinue.onclick = next.onContinue;
+    } else {
+        btnContinue.onclick = null;
+    }
+    const btnEnd = document.getElementById('btn-end');
+    btnEnd.onclick = onEnd;
+    btnEnd.textContent = next ? 'Terminer ici' : 'Terminer';
+    btnEnd.classList.toggle('btn-primary', !next);
+    btnEnd.classList.toggle('btn-ghost', Boolean(next));
 }
 
 // ===================================

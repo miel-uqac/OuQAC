@@ -89,6 +89,15 @@
                     <span class="toggle-label">Vibrer à chaque étape</span>
                 </label>
             </div>
+            <section id="install-section" hidden>
+                <h3 class="help-sub">Installer l'application</h3>
+                <p class="pref-note" id="install-intro">L'application installée s'ouvre en plein écran et reste utilisable sans réseau.</p>
+                <ol class="install-steps" id="install-steps" hidden></ol>
+                <button type="button" class="btn btn-ghost btn-wide" id="btn-install" hidden>
+                    <i class="fa-solid fa-download" aria-hidden="true"></i>
+                    Installer l'application
+                </button>
+            </section>
             <h3 class="help-sub">Aide</h3>
             <details class="help-details">
             <summary>Comment ça marche</summary>
@@ -251,6 +260,8 @@
                             <div class="route-point"><i class="fa-regular fa-circle" aria-hidden="true"></i><span id="preview-from">—</span></div>
                             <div class="route-sep" aria-hidden="true"></div>
                             <div class="route-point"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span id="preview-to">—</span></div>
+                            <div class="route-sep" aria-hidden="true" id="preview-final-sep" hidden></div>
+                            <div class="route-point" id="preview-final-row" hidden><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i><span><span class="route-then">Puis </span><span id="preview-final">—</span></span></div>
                         </div>
                         <p class="preview-time" id="preview-time" hidden><i class="fa-regular fa-clock" aria-hidden="true"></i> <strong id="preview-time-text"></strong></p>
                     </div>
@@ -291,6 +302,14 @@
                         <button type="button" id="btn-change-origin" class="btn btn-ghost btn-wide">
                             <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i>
                             Changer le départ
+                        </button>
+                        <button type="button" id="btn-add-stop" class="btn btn-ghost btn-wide" hidden>
+                            <i class="fa-solid fa-route" aria-hidden="true"></i>
+                            <span id="btn-add-stop-label">Ajouter un arrêt</span>
+                        </button>
+                        <button type="button" id="btn-remove-stop" class="btn btn-ghost btn-wide" hidden>
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                            Retirer l'arrêt
                         </button>
                         <button type="button" id="btn-change-destination" class="btn btn-ghost btn-wide" hidden>
                             <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
@@ -377,6 +396,10 @@
                         <p id="arrived-name">—</p>
                     </div>
                     <div class="screen-foot">
+                        <button type="button" id="btn-continue" class="btn btn-primary btn-wide" hidden>
+                            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                            <span id="btn-continue-label">Continuer</span>
+                        </button>
                         <button type="button" id="btn-end" class="btn btn-primary btn-wide">Terminer</button>
                     </div>
                 </div>
@@ -392,6 +415,18 @@
             <div class="resume-actions">
                 <button type="button" id="btn-resume" class="btn btn-primary">Reprendre</button>
                 <button type="button" id="btn-end-resume" class="btn btn-ghost">Terminer</button>
+            </div>
+        </div>
+
+        <!-- Invitation à installer l'application (jamais si déjà installée) -->
+        <div id="install-banner" class="resume-banner install-banner" role="region" aria-label="Installer l'application" hidden>
+            <div>
+                <strong>Installer OùQAC</strong>
+                <span>Plein écran, et ton trajet reste disponible sans réseau.</span>
+            </div>
+            <div class="resume-actions">
+                <button type="button" id="btn-install-banner" class="btn btn-primary">Installer</button>
+                <button type="button" id="btn-install-later" class="btn btn-ghost">Plus tard</button>
             </div>
         </div>
 
