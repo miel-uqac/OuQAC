@@ -1368,3 +1368,26 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
         padding-top: 0.6rem; /* le bandeau vert ne colle plus au bord haut du panneau */
     }
 }
+
+/* Panneau latéral : marge basse et padding interne plus généreux (Safari PC, barres d'outils, zoom de page) */
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+    .sheet,
+    .sheet.sheet-peek,
+    .sheet.sheet-mid,
+    .sheet.sheet-full { bottom: 1.5rem; }
+    .sheet .screen { padding-bottom: 1rem; }
+    .sheet:is(.sheet-peek, .sheet-mid, .sheet-full):is([data-screen="place"], [data-screen="guide"], [data-screen="lost"], [data-screen="arrived"]) {
+        max-height: calc(var(--vvh) - var(--safe-top) - 2.25rem);
+    }
+}
+
+/* Marge haute aussi (le panneau touchait le haut de la fenêtre) */
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+    .sheet,
+    .sheet.sheet-peek,
+    .sheet.sheet-mid,
+    .sheet.sheet-full { top: calc(var(--safe-top) + 1.5rem); }
+    .sheet:is(.sheet-peek, .sheet-mid, .sheet-full):is([data-screen="place"], [data-screen="guide"], [data-screen="lost"], [data-screen="arrived"]) {
+        max-height: calc(var(--vvh) - var(--safe-top) - 3rem);
+    }
+}
