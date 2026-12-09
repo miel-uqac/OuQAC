@@ -21,6 +21,7 @@ import { map } from './map.js';
 import { state } from './state.js';
 import { getSegmentStates, getActiveAnchorIndex } from './progress.js';
 import { iconForStep } from './stepGrouper.js';
+import { insidePoint } from './anchor.js';
 
 const SELECTION_PANE_Z = 650;
 const routeGroup = L.layerGroup();
@@ -34,6 +35,21 @@ export function mountLayers() {
     routeGroup.addTo(map);
     selectionGroup.addTo(map);
     searchGroup.addTo(map);
+}
+
+// Où dessiner le repère d'un lieu : une salle est posée sur sa porte dans le graphe, on la dessine un peu
+// à l'intérieur (voir anchor.js). Les autres lieux (couloirs, escaliers, ascenseurs) restent sur leur point.
+function displayLatLng(node) {
+    const here = node.getLatLng();
+    if (node.userData.type !== 'salle') return here;
+    const id = node.userData.id;
+    const link = state.paths.find(path => path.userData && (path.userData.startNode === id || path.userData.endNode === id));
+    if (!link) return here;
+    const otherId = link.userData.startNode === id ? link.userData.endNode : link.userData.startNode;
+    const other = nodeAt(otherId);
+    if (!other || other.userData.type === 'salle') return here;
+    const point = insidePoint({ lat: here.lat, lng: here.lng }, { lat: other.getLatLng().lat, lng: other.getLatLng().lng });
+    return L.latLng(point.lat, point.lng);
 }
 
 function nodeAt(id) {
@@ -126,7 +142,7 @@ export function drawRoute({ route, steps, stepIndex, floor, arrowDeg = 0 }) {
         const key = node.userData.id;
         if (used.has(key)) return;
         used.add(key);
-        marker(node.getLatLng(), markerIcon, label).addTo(routeGroup);
+        marker(displayLatLng(node), markerIcon, label).addTo(routeGroup);
     };
 
     // Départ et arrivée en premier : ils gardent la place en cas de recouvrement
@@ -182,7 +198,7 @@ export function clearRoute() {
 export function drawLandmark(node) {
     if (!node) return;
     const label = 'Dernier repère confirmé';
-    L.marker(node.getLatLng(), {
+    L.marker(displayLatLng(node), {
         icon: icon('<i class="fa-solid fa-location-dot"></i>', 'pin-landmark', 44, 44),
         pane: 'ouqacMarkers', interactive: false, keyboard: false, alt: label, title: label, zIndexOffset: 800
     }).addTo(routeGroup);
@@ -193,7 +209,7 @@ export function drawSelection({ target, origin, floor }) {
     selectionGroup.clearLayers();
     const show = (node, className, glyph, label, size, anchorY) => {
         if (!node || String(node.userData.floor) !== String(floor)) return;
-        marker(node.getLatLng(), icon(`<i class="fa-solid ${glyph}"></i>`, className, size, anchorY), label).addTo(selectionGroup);
+        marker(displayLatLng(node), icon(`<i class="fa-solid ${glyph}"></i>`, className, size, anchorY), label).addTo(selectionGroup);
     };
     show(origin, 'pin-origin', 'fa-circle-dot', 'Départ choisi', 34);
     // Épingle classique : la pointe (bas du pictogramme) est exactement sur le lieu
@@ -208,7 +224,7 @@ export function clearSelection() {
 export function drawSearchPins(nodes) {
     searchGroup.clearLayers();
     nodes.forEach((node, index) => {
-        marker(node.getLatLng(), icon(`<b>${index + 1}</b>`, 'pin-result', 26), `Résultat ${index + 1}`).addTo(searchGroup);
+        marker(displayLatLng(node), icon(`<b>${index + 1}</b>`, 'pin-result', 26), `Résultat ${index + 1}`).addTo(searchGroup);
     });
 }
 
