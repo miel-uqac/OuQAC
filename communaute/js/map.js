@@ -103,9 +103,21 @@ export function getFreeRect() {
     return { top, left, width: right - left, height: bottom - top };
 }
 
+// Animations de cadrage : si l'on en relance une pendant qu'une autre court (étapes enchaînées vite),
+// l'interruption laisse le tracé décalé du plan pendant l'animation de zoom (le plan et le tracé ne sont
+// pas animés par le même mécanisme). On saute alors directement au cadrage final.
+let animatingUntil = 0;
+function claimAnimation(seconds) {
+    const free = Date.now() >= animatingUntil;
+    if (free) animatingUntil = Date.now() + seconds * 1000;
+    else map.stop();
+    return free;
+}
+
 // Place un point au centre de la zone libre
 export function focusOn(latlng, { zoom = 20, animate = true } = {}) {
     if (!latlng) return;
+    if (animate) animate = claimAnimation(PAN_SECONDS + 0.3);
     const targetZoom = Math.min(Math.max(zoom, map.getMinZoom() || 16), map.getMaxZoom() || 22);
     const free = getFreeRect();
     const app = document.getElementById('app');
@@ -131,6 +143,7 @@ export function fitLatLngs(latlngs, { maxZoom = 20, animate = true } = {}) {
     const free = getFreeRect();
     const size = map.getSize();
     const bounds = L.latLngBounds(points);
+    if (animate) animate = claimAnimation(PAN_SECONDS + 0.3);
     map.fitBounds(bounds, {
         paddingTopLeft: [free.left + 12, free.top + 12],
         paddingBottomRight: [size.x - (free.left + free.width) + 12, size.y - (free.top + free.height) + 12],
