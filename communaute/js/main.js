@@ -273,6 +273,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }, { enableHighAccuracy: true, timeout: 9000, maximumAge: 2000 });
     }
     document.getElementById('btn-locate').addEventListener('click', () => locate());
+    document.getElementById('btn-zoom-in').addEventListener('click', () => map.zoomIn());
+    document.getElementById('btn-zoom-out').addEventListener('click', () => map.zoomOut());
+    // iOS Safari : le pincement sur l'interface (hors carte) zoomerait la page entière ; la carte garde son propre zoom
+    document.addEventListener('gesturestart', event => event.preventDefault());
 
     // Réglages d'affichage : taille du texte, thème, contraste (gardés sur l'appareil)
     function applyDisplayPrefs() {

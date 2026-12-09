@@ -19,7 +19,9 @@ export const CONFIG = {
     // Configuration de la carte (Spécifique Communauté - Mobile)
     MAP_OPTS: {
         zoomSnap: 0,
-        zoomDelta: 0.25,
+        zoomDelta: 1,            // boutons +/-, clavier, double-clic : un niveau entier par geste (0,25 était imperceptible)
+        wheelPxPerZoomLevel: 20, // molette : environ 0,6 niveau par cran (60 donnait 0,2, trop faible avec zoomSnap 0)
+        wheelDebounceTime: 30,
         maxZoom: 22,
         minZoom: 16,
         maxBoundsViscosity: 1.0,

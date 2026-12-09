@@ -75,9 +75,15 @@ html, body {
     -webkit-user-select: none;
     user-select: none;
     text-size-adjust: 100%;
+    /* Pas de zoom de page au double toucher ; le zoom de la carte reste géré par Leaflet */
+    touch-action: manipulation;
 }
 
 input, textarea { -webkit-user-select: text; user-select: text; }
+
+button, a, label, summary, select {
+    touch-action: manipulation;
+}
 
 button {
     font: inherit;
@@ -1334,3 +1340,19 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
 
 /* Arrêt intermédiaire : la destination finale suit l'arrêt dans l'aperçu */
 .route-then { color: var(--ink-3); }
+
+/* Zoom de la carte à la souris : boutons +/- seulement avec un pointeur précis (PC) */
+.map-zoom { display: none; }
+@media (hover: hover) and (pointer: fine) {
+    .map-zoom {
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+        position: absolute;
+        right: calc(var(--safe-right) + 0.75rem);
+        top: calc(var(--safe-top) + 10.35rem);
+        z-index: 500;
+    }
+    .map-zoom .map-fab { position: static; }
+    .map-fab { cursor: pointer; }
+}
