@@ -276,6 +276,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('btn-zoom-in').addEventListener('click', () => map.zoomIn());
     document.getElementById('btn-zoom-out').addEventListener('click', () => map.zoomOut());
     // iOS Safari : le pincement sur l'interface (hors carte) zoomerait la page entière ; la carte garde son propre zoom
+    document.getElementById('btn-stop-guide').addEventListener('click', stopGuidance);
     document.addEventListener('gesturestart', event => event.preventDefault());
 
     // Réglages d'affichage : taille du texte, thème, contraste (gardés sur l'appareil)
@@ -1060,6 +1061,12 @@ document.addEventListener('DOMContentLoaded', () => {
         state.originMode = 'new';
         state.previousTrip = null;
         openPreview();
+    }
+
+    // Abandon volontaire du guidage en cours : on demande confirmation (un clic par erreur ferait perdre le trajet)
+    function stopGuidance() {
+        if (!window.confirm('Arrêter le guidage et revenir à l\'accueil ? Le trajet en cours sera abandonné.')) return;
+        endTrip();
     }
 
     function endTrip() {

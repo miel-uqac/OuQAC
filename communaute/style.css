@@ -1398,3 +1398,5 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
     .sheet .screen { padding-top: 0.9rem; }
     .sheet:is(.sheet-peek, .sheet-mid, .sheet-full):is([data-screen="place"], [data-screen="guide"], [data-screen="lost"], [data-screen="arrived"]) { padding-top: 0; }
 }
+
+.btn-text-danger { color: #ff8a80; }
