@@ -285,6 +285,12 @@
                         <div class="preview-stats" id="preview-stats"></div>
 
                         <div class="pref-block">
+                            <div class="seg" id="pref-environment" role="radiogroup" aria-label="Type de chemin">
+                                <button type="button" role="radio" class="seg-btn" data-env="indoor" aria-checked="true"><i class="fa-solid fa-building" aria-hidden="true"></i> Intérieur</button>
+                                <button type="button" role="radio" class="seg-btn" data-env="any" aria-checked="false"><i class="fa-solid fa-route" aria-hidden="true"></i> Le plus court</button>
+                                <button type="button" role="radio" class="seg-btn" data-env="outdoor" aria-checked="false"><i class="fa-solid fa-tree" aria-hidden="true"></i> Extérieur</button>
+                            </div>
+                            <p class="pref-note pref-note-flush" id="env-note"></p>
                             <label class="toggle-row" for="pref-no-stairs">
                                 <input type="checkbox" id="pref-no-stairs" aria-describedby="pmr-note"/>
                                 <span class="toggle-label"><i class="fa-solid fa-wheelchair-move" aria-hidden="true"></i> Sans escalier (PMR)</span>

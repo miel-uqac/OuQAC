@@ -129,6 +129,14 @@ async function scenario(chrome, base, name, { width, height, mobile }) {
     await run(`document.querySelector('#origin-results button').click(); return 1`);
     check('aperçu du trajet', await run(`return await until(() => screen() === 'preview')`));
     check('aperçu : étapes listées', await run(`return document.getElementById('preview-steps').children.length > 3`));
+    check('aperçu : choix intérieur / extérieur', await run(`
+        const btns = [...document.querySelectorAll('#pref-environment .seg-btn')];
+        if (btns.length !== 3 || btns[0].getAttribute('aria-checked') !== 'true') return false;
+        btns[1].click(); await new Promise(r => setTimeout(r, 500));
+        const ok = document.querySelector('#pref-environment [data-env="any"]').getAttribute('aria-checked') === 'true'
+            && document.getElementById('preview-steps').children.length > 3 && document.getElementById('env-note').textContent.includes('plus court');
+        document.querySelector('#pref-environment [data-env="indoor"]').click(); await new Promise(r => setTimeout(r, 500));
+        return ok && document.querySelector('#pref-environment [data-env="indoor"]').getAttribute('aria-checked') === 'true';`));
     check('aperçu sans débordement', JSON.stringify(await run(`return overflowing()`)) === '[]', JSON.stringify(await run(`return overflowing()`)));
 
     await run(`document.getElementById('btn-start').click(); return 1`);

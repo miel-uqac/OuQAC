@@ -880,6 +880,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ----------------------------------------------------------------
     function computeRoute() {
         state.routePrefPmr = state.noStairs; // le routeController lit ce champ
+        state.routePrefEnvironment = prefs.environment; // 'indoor' | 'any' | 'outdoor' : pénalise l'autre type de chemin
         return RouteCtrl.calculateRoute(state.startNode, state.endNode);
     }
 
@@ -914,6 +915,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 savePrefs(prefs);
                 if (value) buzz(20);
             },
+            onSetEnvironment: value => {
+                prefs.environment = value;
+                savePrefs(prefs);
+                openPreview();
+            },
             onResumePrevious: state.previousTrip ? resumePreviousTrip : null,
             onToggleNoStairs: value => {
                 state.noStairs = !!value;
@@ -929,7 +935,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 showHome();
             }
         };
-        const base = { origin: startData, destination: endData, finalDestination: state.finalNode ? dataOf(state.finalNode) : null, noStairs: state.noStairs };
+        const base = { origin: startData, destination: endData, finalDestination: state.finalNode ? dataOf(state.finalNode) : null, noStairs: state.noStairs, environment: prefs.environment };
 
         if (startData && endData && startData.id === endData.id) {
             clearRoute();
@@ -959,7 +965,7 @@ document.addEventListener('DOMContentLoaded', () => {
         setBuilding(buildingOfNode(CONFIG.PLANS, startData));
         setFloor(startData.floor);
         UI.updateFloorChip(String(startData.floor));
-        UI.renderPreview({ ...base, groupedSteps: state.groupedSteps, mode: 'ok', warning: null, durationText: estimateTripText(), vibrate: prefs.vibrate }, handlers);
+        UI.renderPreview({ ...base, groupedSteps: state.groupedSteps, mode: 'ok', warning: null, durationText: estimateTripText(), vibrate: prefs.vibrate, environment: prefs.environment }, handlers);
         renderPreviewFloors();
         goTo('preview');
         frame('route-all');
