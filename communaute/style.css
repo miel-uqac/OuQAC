@@ -1391,3 +1391,10 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
         max-height: calc(var(--vvh) - var(--safe-top) - 3rem);
     }
 }
+
+/* Panneau PC : le haut de tous les écrans (titre "D'où pars-tu ?", barre de recherche et son anneau de focus)
+   ne doit plus être rogné par le bord arrondi du panneau */
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+    .sheet .screen { padding-top: 0.9rem; }
+    .sheet:is(.sheet-peek, .sheet-mid, .sheet-full):is([data-screen="place"], [data-screen="guide"], [data-screen="lost"], [data-screen="arrived"]) { padding-top: 0; }
+}
