@@ -13,8 +13,17 @@
 
 import { SHARED_CONFIG } from '../../shared/js/config.js';
 
+// Fond de plan en couleur : les plans PH et PSS sont des dessins au trait ; scripts/colorier-plans.mjs
+// en tire des copies où chaque pièce est remplie (plans/couleur/...), comme les plans du pavillon Principal
+// (déjà colorés dans leur SVG). Les originaux ne sont pas modifiés et restent ceux de l'admin.
+const COLORED_BUILDINGS = ['ph', 'pss'];
+export function planUrl(plan) {
+    return COLORED_BUILDINGS.includes(plan.building) ? plan.url.replace('../plans/', '../plans/couleur/') : plan.url;
+}
+
 export const CONFIG = {
     ...SHARED_CONFIG, // On injecte toutes les variables communes
+    PLANS: SHARED_CONFIG.PLANS.map(plan => ({ ...plan, url: planUrl(plan) })),
     
     // Configuration de la carte (Spécifique Communauté - Mobile)
     MAP_OPTS: {

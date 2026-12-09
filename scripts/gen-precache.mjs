@@ -9,7 +9,7 @@
  * (un nouveau graph.json avec d'anciens plans). On lui donne donc :
  *  - la liste COMPLÈTE des fichiers à précacher : les modules JavaScript sont
  *    trouvés en suivant les import depuis main.js (rien n'est oublié), les plans
- *    viennent de SHARED_CONFIG.PLANS, le graphe est graph/graph.json, les
+ *    viennent de CONFIG.PLANS (communaute/js/config.js : plans en couleur compris), le graphe est graph/graph.json, les
  *    ressources CDN viennent de index.html ;
  *  - une VERSION = empreinte (SHA-256) du contenu de tous ces fichiers locaux.
  *    Un seul octet modifié, un plan ajouté, un graphe édité : nouvelle version,
@@ -53,7 +53,7 @@ function collectModules(entry, seen = new Set()) {
 }
 
 export async function listPrecache() {
-    const { SHARED_CONFIG } = await import(pathToFileURL(resolve(ROOT, 'shared/js/config.js')).href);
+    const { CONFIG } = await import(pathToFileURL(resolve(ROOT, 'communaute/js/config.js')).href);
     const html = readFileSync(resolve(COMMUNAUTE, 'index.html'), 'utf8');
     const manifest = JSON.parse(readFileSync(resolve(COMMUNAUTE, 'manifest.webmanifest'), 'utf8'));
 
@@ -65,7 +65,7 @@ export async function listPrecache() {
         collectModules(resolve(COMMUNAUTE, entry)).forEach(file => local.add(toUrl(file)));
     });
 
-    SHARED_CONFIG.PLANS.forEach(plan => local.add(plan.url));
+    CONFIG.PLANS.forEach(plan => local.add(plan.url));
     local.add('../graph/graph.json');
 
     const cdn = new Set([...html.matchAll(/(?:href|src)="(https:\/\/[^"]+)"/g)].map(m => m[1]));

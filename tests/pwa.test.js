@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import vm from 'node:vm';
-import { SHARED_CONFIG } from '../shared/js/config.js';
+import { CONFIG } from '../communaute/js/config.js';
 
 // Dossier du panel communauté : les chemins du manifest et du service
 // worker sont relatifs à ce dossier
@@ -99,7 +99,7 @@ test('la version du précache est une empreinte de contenu', () => {
 test('le précache contient les 8 niveaux du pavillon Alphonse-Desjardins', () => {
     const urls = loadPrecacheUrls();
     for (let level = 0; level <= 7; level++) {
-        assert.ok(urls.includes(`../plans/ph/ph_nv${level}.svg`), `plan ph_nv${level}.svg absent`);
+        assert.ok(urls.includes(`../plans/couleur/ph/ph_nv${level}.svg`), `plan couleur ph_nv${level}.svg absent`);
     }
 });
 
@@ -112,10 +112,10 @@ test('chaque fichier local du précache existe', () => {
     }
 });
 
-test('chaque plan déclaré dans shared/js/config.js est précaché', () => {
+test('chaque plan utilisé par le panel communauté est précaché', () => {
     // Les URL des plans sont relatives au panel communauté, comme le précache
     const urls = loadPrecacheUrls();
-    for (const plan of SHARED_CONFIG.PLANS) {
+    for (const plan of CONFIG.PLANS) {
         assert.ok(urls.includes(plan.url), `plan absent du précache : ${plan.url}`);
     }
 });
