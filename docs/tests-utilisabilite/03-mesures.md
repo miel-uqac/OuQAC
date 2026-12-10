@@ -25,6 +25,15 @@ réussite = (nombre de participants ayant obtenu "Succès" ou "Succès avec diff
 Avec 5 participants, on rapporte **« 4 sur 5 »**, jamais « 80 % » (fausse
 précision, cf. cours).
 
+### Limite : « affiché » n'est pas « compris »
+
+Les critères automatiques des tâches d'itinéraire (T19 à T22 par exemple) constatent un **état de
+l'application** : le trajet est calculé et affiché, l'option est cochée, le guidage est lancé. Ils ne
+prouvent pas que la personne a **compris** le trajet. Dans le rapport, parler de « itinéraire affiché »
+et non de « itinéraire compris ». Pour mesurer la compréhension, il faudrait une question posée après la
+tâche (par exemple « À quel niveau se trouve votre destination ? ») ou l'observation d'une séance modérée ;
+ce n'est pas fait dans ce test non modéré, à cause de sa durée courte.
+
 ## Efficience : « Combien d'effort ? »
 
 | Mesure | Comment |

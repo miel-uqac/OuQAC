@@ -3,7 +3,9 @@
 > **Branche PWA (2026-12-09) :** le choix « Type de chemin » (Intérieur, Le plus
 > court, Extérieur) est de retour dans l'aperçu, T5 est donc active. L'écran
 > d'installation obligatoire du PWA (téléphones) est sauté par le test : il ne fait
-> pas partie des tâches.
+> pas partie des tâches. Le message technique de l'appli (« Mise à jour prête... », état hors ligne)
+> est lui aussi masqué pendant le test : sur 360 px il recouvrait le bouton « Consigne », et « Mettre à jour »
+> rechargerait la page en pleine tâche.
 
 Une base de 24 tâches (T1 à T24), formulées en scénarios (contexte + objectif),
 sans jamais indiquer où cliquer. Chaque participant n'en fait que **cinq**,

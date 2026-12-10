@@ -14,35 +14,29 @@
     <main class="tu-page-wrap">
         <h1>Test d'utilisabilité d'OùQAC</h1>
         <p class="tu-lead">
-            Merci d'accepter de nous aider. OùQAC est un site web
-            cartographique pour se repérer sur le campus de l'UQAC, développé
-            dans le cours 8WEB101. Ce test fait partie de l'évaluation du cours.
+            OùQAC est un site cartographique pour se repérer sur le campus de
+            l'UQAC (cours 8WEB101). Ce test fait partie de l'évaluation du cours.
         </p>
 
         <section class="tu-card">
             <h2>Le test</h2>
             <p><strong>Nous testons le site web, pas vous</strong> : si vous
-            bloquez, c'est le site qui a un problème. Il n'y a pas de mauvaise
-            réponse.</p>
+            bloquez, c'est le site qui a un problème.</p>
             <ul>
                 <li><span id="tu-count">Quelques</span> tâches courtes, environ <span id="tu-minutes">cinq</span> minutes au total, questionnaire final compris.</li>
                 <li>Après chaque tâche, une question : facile ou difficile ?</li>
-                <li>À la fin, 10 questions et quelques questions ouvertes.</li>
             </ul>
+            <p class="tu-data-short"><strong>Pas de nom, de courriel, de vidéo ni de son.</strong>
+            Vous pouvez arrêter à tout moment en fermant l'onglet.</p>
+            <details class="tu-details">
+                <summary>Quelles données sont enregistrées ?</summary>
+                <ul>
+                    <li><strong>Enregistré :</strong> le temps, le nombre de clics ou de touchers, le résultat de chaque tâche, vos réponses (10 questions puis quelques questions ouvertes), ainsi que le type d'appareil et de navigateur. Pendant le test, l'équipe voit en direct combien de personnes sont en cours, sans savoir qui.</li>
+                    <li><strong>Utilisation :</strong> rapport du cours, interne à l'équipe et à l'enseignant. Rien n'est publié sur Internet.</li>
+                    <li><strong>Hébergement :</strong> les réponses sont stockées sur un serveur de l'équipe situé en France, sans service tiers. Elles sont supprimées à la fin du cours.</li>
+                </ul>
+            </details>
         </section>
-
-        <section class="tu-card">
-            <h2>Vos données</h2>
-            <ul>
-                <li><strong>Enregistré :</strong> le temps, le nombre de clics ou de touchers, le résultat de chaque tâche, vos réponses, ainsi que le type d'appareil et de navigateur. Pendant le test, l'équipe voit en direct combien de personnes sont en cours, sans savoir qui. <strong>Pas de nom, de courriel, de vidéo ni de son.</strong></li>
-                <li><strong>Utilisation :</strong> rapport du cours, interne à l'équipe et à l'enseignant. Rien n'est publié sur Internet.</li>
-                <li><strong>Hébergement :</strong> les réponses sont stockées sur un serveur de l'équipe situé en France, sans service tiers. Elles sont supprimées à la fin du cours.</li>
-                <li><strong>Vous pouvez arrêter à tout moment</strong>, sans vous justifier : fermez l'onglet.</li>
-            </ul>
-        </section>
-
-        <p class="tu-note tu-free-note">Vous voulez plutôt essayer l'application librement, sans test ? Rendez-vous sur
-        <a href="https://ouqac.malobesson.fr">ouqac.malobesson.fr</a>.</p>
 
         <div class="tu-actions">
             <button id="btn-commencer" class="tu-btn tu-btn-primary" type="button">
@@ -52,6 +46,9 @@
                 Identifiant de votre session : <code id="sessionId">...</code>
             </p>
         </div>
+
+        <p class="tu-note tu-free-note">Vous voulez plutôt essayer l'application librement, sans test ? Rendez-vous sur
+        <a href="https://ouqac.malobesson.fr">ouqac.malobesson.fr</a>.</p>
     </main>
 
     <script type="module">

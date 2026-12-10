@@ -219,6 +219,14 @@ code {
     display: none !important;
 }
 
+/* Le message technique de l'appli (« Mise à jour prête... », état hors ligne) est centré sous l'en-tête, à la
+ * hauteur du bouton « Consigne » : sur 360 px les deux se recouvraient, et les colonnes de boutons ronds de part et
+ * d'autre ne laissent pas de place à un message. Il n'a rien à voir avec les tâches (et « Mettre à jour » rechargerait
+ * la page en pleine tâche) : masqué pendant le test seulement, comme l'invitation à installer. */
+.offline-status {
+    display: none !important;
+}
+
 /* ============================================================
  * Modale de rappel de consigne (déclenchée par le bouton « Consigne »)
  * ============================================================ */
@@ -626,3 +634,17 @@ details.tu-card summary {
     .tu-sus-end-label:last-child  { order: 1; }
 }
 
+
+/* Accueil : l'essentiel sur les données avant le bouton, le détail dans un bloc dépliable */
+.tu-data-short { margin: 10px 0 4px; font-size: 0.95rem; }
+.tu-details summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; color: var(--tu-primary); }
+.tu-details ul { margin: 0 0 8px; font-size: 0.92rem; }
+.tu-free-note { margin-top: 20px; text-align: center; }
+
+/* Téléphone : l'accueil tient pour que le bouton de départ soit visible sans défiler (360 x 640) */
+@media (max-width: 480px) {
+    .tu-page-wrap { padding-top: 12px; }
+    .tu-page h1 { font-size: 1.45rem; margin: 4px 0 6px; }
+    .tu-lead { margin-bottom: 12px; }
+    .tu-actions { margin-top: 14px; }
+}
