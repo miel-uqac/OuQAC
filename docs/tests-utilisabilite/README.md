@@ -32,7 +32,7 @@ questionnaire post-test court et une question ouverte.
 | [07-grille-observation.md](07-grille-observation.md) | Grille pour le repli modéré (à créer) |
 | [08-analyse.md](08-analyse.md) | Rempli après les tests |
 | [09-rapport.md](09-rapport.md) | Rempli après les tests, format constat / preuve / recommandation |
-| [10-formulaire-sus.md](10-formulaire-sus.md) | Questionnaire final (SUS + ouvertes) intégré dans fin.html + envoi Formspree |
+| [10-formulaire-sus.md](10-formulaire-sus.md) | Questionnaire final (SUS + ouvertes) intégré dans fin.html + récepteur auto-hébergé |
 
 Le code du runner (celui qui fait tourner le test dans le navigateur) vit
 dans [`tests-utilisateurs/`](../../tests-utilisateurs/) à la racine du dépôt.

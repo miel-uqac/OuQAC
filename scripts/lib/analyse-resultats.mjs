@@ -2,10 +2,10 @@
  * ====================================================================
  * APPLICATION : OùQAC - Outils
  * FICHIER : analyse-resultats.mjs
- * RÔLE : Calculs purs pour analyser l'export Formspree du test d'utilisabilité
+ * RÔLE : Calculs purs pour analyser les réponses du test d'utilisabilité
  * ====================================================================
  * Sans fichier ni réseau (testable avec Node, voir tests/analyse-resultats.test.js).
- * Entrée : les soumissions « à plat » envoyées par tests-utilisateurs/js/fin.js
+ * Entrée : un fichier JSONL (récepteur de l'équipe), CSV ou JSON. Les soumissions « à plat » envoyées par tests-utilisateurs/js/fin.js
  * (champs task_T1_result, task_T1_time_s, task_T1_clicks, task_T1_seq, sus1..sus10...).
  * Aucune dépendance npm.
  **/
@@ -39,14 +39,20 @@ export function parseCsv(text) {
     return body.map((r) => Object.fromEntries(header.map((h, i) => [h.trim(), r[i] ?? ''])));
 }
 
-// JSON : un tableau, ou { submissions: [...] } (export Formspree)
+// JSON : un tableau, ou { submissions: [...] } (export JSON)
 export function parseJson(text) {
     const data = JSON.parse(text);
     const list = Array.isArray(data) ? data : data.submissions || data.data || [];
     return list.map((x) => x.data ?? x);
 }
 
+// JSONL : un objet JSON par ligne (fichier du récepteur collecte/serveur.mjs)
+export function parseJsonl(text) {
+    return text.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => JSON.parse(l));
+}
+
 export function parseExport(text, filename = '') {
+    if (filename.toLowerCase().endsWith('.jsonl')) return parseJsonl(text);
     const isJson = filename.toLowerCase().endsWith('.json') || /^\s*[[{]/.test(text);
     return isJson ? parseJson(text) : parseCsv(text);
 }

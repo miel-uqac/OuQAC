@@ -7,7 +7,7 @@
  *
  * Chargé par `fin.html`. Construit le formulaire à partir des énoncés
  * de `sus.js`, valide à la soumission, calcule le score SUS, POST le
- * payload complet vers Formspree, puis affiche un écran de merci.
+ * payload complet vers le récepteur de l'équipe (collecte/serveur.mjs), puis affiche un écran de merci.
  *
  * Fallback : si l'envoi échoue, le participant peut toujours
  * télécharger ses réponses en JSON pour nous les transmettre à la main.
@@ -17,7 +17,8 @@ import { SUS_STATEMENTS, SUS_SCALE_LABELS, calculateSusScore, susInterpretation 
 import { load, downloadJson, clear } from './collecteur.js';
 import { taskCountWord } from './tasks.js';
 
-const FORMSPREE_ENDPOINT = 'https://formspree.io/f/manrkadb';
+// Récepteur auto-hébergé (VPS en France), même origine que le site : voir collecte/serveur.mjs
+const COLLECT_ENDPOINT = '/api/reponse';
 
 const session = load();
 
@@ -147,7 +148,7 @@ async function onSubmit(event) {
     setStatus("Envoi en cours…", 'info');
 
     try {
-        const res = await fetch(FORMSPREE_ENDPOINT, {
+        const res = await fetch(COLLECT_ENDPOINT, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -169,7 +170,7 @@ async function onSubmit(event) {
         }
         onSuccess(susScore);
     } catch (err) {
-        console.error('[tests-utilisateurs] envoi Formspree a échoué :', err);
+        console.error('[tests-utilisateurs] envoi a échoué :', err);
         setStatus(
             "L’envoi automatique n’a pas abouti. Utilisez le bouton « Télécharger mes réponses » ci-dessous et envoyez-nous le fichier.",
             'error',
@@ -238,9 +239,6 @@ function buildPayload({ session, susAnswers, susScore, qDeroute, qPlu, qBoutons,
 
     // Et le JSON complet pour archive (visible dans le dashboard comme un champ unique)
     flat.rawJson = JSON.stringify({ session, susAnswers, susScore });
-
-    // Sujet lisible dans l'email de notif Formspree
-    flat._subject = `${session.pilote ? '[PILOTE] ' : ''}OùQAC - Réponse test ${session.sessionId}`;
 
     return flat;
 }

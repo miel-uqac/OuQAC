@@ -3,8 +3,8 @@
 Le questionnaire final est **intégré dans l'application**, pas dans un
 Google Form. La page `tests-utilisateurs/fin.html` affiche les 10
 énoncés SUS, quelques questions ouvertes et trois questions facultatives de
-contexte, puis envoie l'ensemble à **Formspree** (endpoint HTTPS
-gratuit, dashboard web + notification email).
+contexte, puis envoie l'ensemble au **récepteur auto-hébergé de l'équipe**
+(`/api/reponse`, voir plus bas). Formspree n'est plus utilisé : l'export y était payant.
 
 Ce fichier documente le contenu du questionnaire et la configuration de
 l'envoi. Les énoncés eux-mêmes vivent dans
@@ -24,24 +24,45 @@ le rendu du formulaire est fait par
 - **Pas de compte Google côté participant** : l'équipe garde la main
   sur ses propres données, sans passer par un formulaire tiers.
 
-## Endpoint Formspree
+## Récepteur auto-hébergé
 
 | Paramètre | Valeur |
 |---|---|
-| URL | `https://formspree.io/f/manrkadb` |
-| Compte propriétaire | équipe OùQAC (voir avec Malo) |
-| Plan | Gratuit (50 soumissions / mois) |
+| URL | `https://testouqac.malobesson.fr/api/reponse` (même origine que le site) |
+| Programme | [`collecte/serveur.mjs`](../../collecte/serveur.mjs), Node 22 sans dépendance |
+| Où il tourne | VPS de Malo (OVH, Strasbourg, France), conteneur Docker `testouqac-collecte` sur le réseau de Caddy |
+| Stockage | `~/testouqac-collecte/data/reponses.jsonl` sur le VPS, un objet JSON par ligne |
 | Format envoyé | JSON applicatif (`Content-Type: application/json`) |
 
-La constante `FORMSPREE_ENDPOINT` est en haut de
+La constante `COLLECT_ENDPOINT` est en haut de
 [`tests-utilisateurs/js/fin.js`](../../tests-utilisateurs/js/fin.js).
-Pour basculer sur un autre endpoint (compte différent, Netlify Forms,
-Supabase, backend maison), il suffit de changer cette ligne.
 
-### Que reçoit le dashboard Formspree
+**Protections** : taille maximale 200 Ko, champs bornés, une session n'est enregistrée
+qu'une fois (un renvoi est ignoré sans erreur), 20 requêtes par minute et par adresse.
+**Données personnelles** : l'adresse IP ne sert qu'à limiter le débit, en mémoire ; elle n'est
+écrite ni dans le fichier ni dans les journaux (Caddy ne journalise pas les requêtes de ce site).
 
-Chaque soumission arrive avec les champs suivants, à plat (visibles
-comme colonnes dans Formspree) :
+### Exploitation
+
+```bash
+# Récupérer les réponses (à ranger dans docs/tests-utilisabilite/resultats/, non versionné)
+scp debian@51.91.158.8:testouqac-collecte/data/reponses.jsonl docs/tests-utilisabilite/resultats/
+# Vérifier que le service tourne
+curl https://testouqac.malobesson.fr/api/sante
+# Nombre de réponses reçues
+ssh debian@51.91.158.8 'wc -l testouqac-collecte/data/reponses.jsonl'
+# Mettre à jour le programme après une modification de collecte/serveur.mjs
+scp collecte/serveur.mjs debian@51.91.158.8:testouqac-collecte/ && ssh debian@51.91.158.8 'docker restart testouqac-collecte'
+```
+
+**Suppression** : à la fin du cours, supprimer `reponses.jsonl` sur le VPS et les copies locales.
+Pour une demande d'effacement d'une personne, supprimer la ligne dont `sessionId` correspond
+à l'identifiant qu'elle donne.
+
+### Que reçoit le récepteur
+
+Chaque soumission arrive avec les champs suivants, à plat (une colonne par clé)
+et la date de réception `receivedAt` ajoutée par le serveur :
 
 - Identité : `sessionId`, `startedAt`, `finishedAt`, `userAgent`,
   `viewport`, `consentMode`, `tasksOrder`.
@@ -56,9 +77,8 @@ comme colonnes dans Formspree) :
 - Questions ouvertes : `q_deroute`, `q_plu`, `q_boutons` (bouton ou
   fonction essayé sans effet), `q_magique`.
 - `pilote` : `oui` si la session a été lancée avec
-  `tests-utilisateurs/?pilote=1` (essai de l'équipe, démo). L'objet du
-  courriel Formspree commence alors par `[PILOTE]`. **À filtrer avant toute
-  analyse.** Sans ce paramètre : `non`.
+  `tests-utilisateurs/?pilote=1` (essai de l'équipe, démo). **À filtrer avant toute
+  analyse** (le script `npm run analyse` le fait). Sans ce paramètre : `non`.
 - Un envoi réussi est mémorisé dans la session : recharger `fin.html`
   affiche le merci au lieu du formulaire (pas de double envoi).
 - Contexte : `ctx_previous_use`, `ctx_map_skill`, `ctx_device`.
@@ -103,8 +123,7 @@ Calcul dans `calculateSusScore` de
 
 ## Fallback si l'envoi échoue
 
-Si le POST vers Formspree échoue (coupure réseau, quota dépassé,
-compte désactivé), la page affiche un message d'erreur et laisse le
+Si le POST échoue (coupure réseau, service arrêté), la page affiche un message d'erreur et laisse le
 participant télécharger ses réponses en JSON pour nous les transmettre
 à la main. La session reste intacte en `localStorage`.
 

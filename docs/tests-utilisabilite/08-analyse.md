@@ -3,26 +3,27 @@
 À remplir **après** les tests. Ce fichier est le brouillon de travail avant
 de rédiger le rapport final ([09-rapport.md](09-rapport.md)).
 
-## Procédure : de l'export Formspree au rapport
+## Procédure : des réponses reçues au rapport
 
-Chaque participant envoie **une soumission** à Formspree
-(`https://formspree.io/f/manrkadb`) à la fin du questionnaire. Les mesures sont
+Chaque participant envoie **une soumission** au récepteur de l'équipe
+(`/api/reponse`, voir [10-formulaire-sus.md](10-formulaire-sus.md)) à la fin du questionnaire. Les mesures sont
 déjà « à plat » : `task_T9_result`, `task_T9_time_s`, `task_T9_clicks`, `task_T9_seq`,
 `task_T9_recalls`, `task_T9_trace_*`, `sus1` à `sus10`, `susScore`, les réponses
 ouvertes `q_*` et le contexte `ctx_*` (liste complète dans `fin.js`, fonction
 `buildPayload`). Le champ `rawJson` garde la session complète en archive.
 
-1. **Exporter** : tableau de bord Formspree, formulaire du test, export CSV (ou JSON).
-   Ranger le fichier dans `docs/tests-utilisabilite/resultats/` (dossier **non versionné** :
-   ne jamais le commiter).
+1. **Récupérer** le fichier des réponses sur le VPS :
+   `scp debian@51.91.158.8:testouqac-collecte/data/reponses.jsonl docs/tests-utilisabilite/resultats/`.
+   Le dossier est `docs/tests-utilisabilite/resultats/` **non versionné** :
+   ne jamais commiter de réponses.
 2. **Générer le brouillon** :
 
    ```bash
-   npm run analyse -- docs/tests-utilisabilite/resultats/export.csv docs/tests-utilisabilite/resultats/brouillon.md
+   npm run analyse -- docs/tests-utilisabilite/resultats/reponses.jsonl docs/tests-utilisabilite/resultats/brouillon.md
    ```
 
    Sans second argument, le rapport s'affiche dans le terminal. Le script ne
-   nécessite aucun paquet : il lit le CSV ou le JSON, écarte les **pilotes** (`pilote = oui`,
+   nécessite aucun paquet : il lit le JSONL (ou un CSV / JSON), écarte les **pilotes** (`pilote = oui`,
    session lancée avec `?pilote=1`) et les **doublons** (même `sessionId`, dernier envoi gardé),
    puis calcule le tableau ci-dessous (`scripts/lib/analyse-resultats.mjs`, testé par
    `tests/analyse-resultats.test.js`).
@@ -52,8 +53,7 @@ ouvertes `q_*` et le contexte `ctx_*` (liste complète dans `fin.js`, fonction
   manuelle (grille 07), pas de l'export.
 - Écarter les sessions d'avant le changement de protocole du 9 décembre 2026 (échelle SEQ
   neutre, plus de « Bravo », cinq tâches au lieu de huit).
-- Le format exact des colonnes du CSV de Formspree n'a pas été vérifié sur un vrai export :
-  lancer d'abord le script sur le premier export et vérifier les nombres à la main.
+- Lancer d'abord le script sur les premières réponses réelles et vérifier les nombres à la main.
 
 ## Vue d'ensemble
 

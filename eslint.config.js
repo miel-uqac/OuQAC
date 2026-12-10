@@ -61,7 +61,7 @@ export default [
 
     // Outils et configuration exécutés sous Node
     {
-        files: ['eslint.config.js', 'scripts/**/*.mjs'],
+        files: ['eslint.config.js', 'scripts/**/*.mjs', 'collecte/**/*.mjs'],
         languageOptions: { sourceType: 'module', globals: { ...globals.node } }
     }
 ];

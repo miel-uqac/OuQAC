@@ -1,5 +1,5 @@
 /**
- * Tests de l'analyse de l'export Formspree (scripts/lib/analyse-resultats.mjs).
+ * Tests de l'analyse de les réponses reçues (scripts/lib/analyse-resultats.mjs).
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,6 +18,11 @@ test('lecture CSV : guillemets, virgules et retours à la ligne dans un champ', 
     assert.equal(rows.length, 4);
     assert.equal(rows[0].q_plu, 'Clair, "simple"\nrapide');
     assert.equal(rows[1].task_T9_result, 'success');
+});
+
+test('lecture JSONL : un objet par ligne', () => {
+    const rows = parseExport('{"sessionId":"a"}\n{"sessionId":"b"}\n\n', 'reponses.jsonl');
+    assert.deepEqual(rows.map((r) => r.sessionId), ['a', 'b']);
 });
 
 test('lecture JSON : tableau ou { submissions }', () => {

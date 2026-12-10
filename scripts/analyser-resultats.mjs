@@ -2,10 +2,10 @@
  * ====================================================================
  * APPLICATION : OùQAC - Outils
  * FICHIER : analyser-resultats.mjs
- * RÔLE : Transforme l'export Formspree du test d'utilisabilité en rapport Markdown
+ * RÔLE : Transforme l'fichier de réponses du test d'utilisabilité en rapport Markdown
  * ====================================================================
- * Usage : npm run analyse -- chemin/export.csv [sortie.md]
- *   - export CSV ou JSON téléchargé depuis le tableau de bord Formspree ;
+ * Usage : npm run analyse -- chemin/reponses.jsonl [sortie.md]
+ *   - fichier JSONL copié depuis le VPS (voir docs/tests-utilisabilite/10-formulaire-sus.md), ou CSV / JSON ;
  *   - sans second argument, le rapport s'affiche dans le terminal ;
  *   - à ranger dans docs/tests-utilisabilite/resultats/ (non versionné).
  * Écarte les pilotes (?pilote=1) et les doublons. Aucun paquet npm ajouté.
@@ -17,7 +17,7 @@ import { tasks } from '../tests-utilisateurs/js/tasks.js';
 
 const [input, output] = process.argv.slice(2);
 if (!input) {
-    console.error('Usage : npm run analyse -- export-formspree.csv [rapport.md]');
+    console.error('Usage : npm run analyse -- reponses.jsonl [rapport.md]');
     process.exit(1);
 }
 const categories = new Map(tasks.map((t) => [t.id, t.category]));
