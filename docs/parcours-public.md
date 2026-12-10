@@ -125,3 +125,10 @@ Cinq constats d'une relecture de la version en ligne, tous recontrôlés dans le
 - **Panneau d'accueil sur ordinateur (moyenne) :** au repos il se limite au champ de recherche ; il se déploie au clic dans le champ ou dès qu'il y a une saisie (`:has(#search-input:placeholder-shown)` et `:focus-within`, navigateurs de 2023 ou plus récents ; sinon il reste déployé comme avant). Non animé : la hauteur automatique ne se prête pas à une transition CSS.
 - **Statut et libellé périmés (moyenne) :** `endTrip` vide la région de statut accessible ; dans les réglages, le bouton s'intitule « Signaler un problème » sans trajet identifiable (message sans lignes de départ, destination ni étape) et « Signaler un problème sur ce trajet » avec un trajet.
 - **Limite :** à 360 x 640 le sélecteur « Intérieur / Le plus court / Extérieur » reste dans la zone défilante, donc visible après avoir agrandi la fiche seulement.
+
+## Quatorzième passe (contrôle de l'échelle des plans)
+
+Question posée : les pavillons autres que le Principal ont-ils la bonne échelle ? Outil ajouté : `?debug=1` (`communaute/js/debug.js`, chargé à la demande) dessine par-dessus la carte le contour OpenStreetMap de chaque bâtiment qui a un plan (rouge, `graph/sources/empreintes.json` produit par `node scripts/extraire-empreintes.mjs`) et le cadre de la page du plan d'après le calibrage (bleu pointillé), et affiche dans la console les tailles et le rapport de surface.
+- **Résultat :** le dessin de chaque plan (Principal, Alphonse-Desjardins, Sciences Santé) épouse le contour OSM de son bâtiment : le calibrage est cohérent. Les bâtiments paraissent à des échelles différentes parce qu'ils le sont vraiment (contours OSM : 8 489 m2 pour le Principal, 1 557 m2 pour Alphonse-Desjardins, 945 m2 pour Sciences Santé).
+- Le rapport page / bâtiment varie (2,08 ; 2,33 ; 2,57) à cause des marges des pages SVG, ce qui est sans effet sur l'échelle du dessin.
+- L'affichage de contrôle ne marche qu'en développement : `graph/sources` n'est pas déployé.
