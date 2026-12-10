@@ -1099,9 +1099,13 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
 
 /* ==========================================================================
    Grand écran et paysage bas : panneau latéral pleine hauteur
+   ==========================================================================
+   « Paysage bas » exige aussi 560 px de large : sur un téléphone tenu en portrait, le clavier réduit la hauteur
+   sous la largeur ; sans cette borne, le navigateur y voyait un paysage et rangeait la recherche en petit
+   panneau en haut à gauche au lieu de la laisser au-dessus du clavier.
    ========================================================================== */
 
-@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
     .sheet,
     .sheet.sheet-peek,
     .sheet.sheet-mid,
@@ -1157,7 +1161,7 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
 }
 .map-fab[aria-pressed="true"] { background: var(--accent); color: #ffffff; }
 
-@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
     .map-fab { top: calc(var(--safe-top) + 4.35rem); }
 }
 
@@ -1187,7 +1191,7 @@ h2[tabindex="-1"]:focus { outline: none; }
    Le panneau latéral (grand écran, paysage bas) garde sa mise en page.
    ========================================================================== */
 
-@media not ((min-width: 720px) or ((orientation: landscape) and (max-height: 520px))) {
+@media not ((min-width: 720px) or ((orientation: landscape) and (max-height: 520px) and (min-width: 560px))) {
     .sheet.sheet-peek[data-screen="home"] {
         background: transparent;
         box-shadow: none;
@@ -1212,7 +1216,7 @@ h2[tabindex="-1"]:focus { outline: none; }
 .map-fab-locate { top: calc(var(--safe-top) + 7.35rem); }
 .map-fab-help { right: auto; left: calc(var(--safe-left) + 0.75rem); top: calc(var(--safe-top) + 4.35rem); }
 .map-fab:active { transform: scale(0.96); }
-@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
     .map-fab-locate { top: calc(var(--safe-top) + 7.35rem); }
     .map-fab-help { left: calc(var(--safe-left) + min(24rem, 46vw) + 1.5rem); top: calc(var(--safe-top) + 4.35rem); }
 }
@@ -1300,7 +1304,7 @@ html[data-theme="dark"][data-contrast="more"] { --ink: #ffffff; --ink-2: #ffffff
     top: calc(var(--safe-top) + 5.35rem);
     bottom: auto;
 }
-@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
     .toast-container { top: calc(var(--safe-top) + 5.35rem); bottom: auto; }
 }
 
@@ -1358,7 +1362,7 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
 
 /* Panneau latéral (PC, paysage bas) : fiche d'un lieu, guidage, "perdu" et arrivée s'ajustent à leur
    contenu au lieu de remplir toute la hauteur (ou de garder la hauteur fixe du téléphone, qui rognait l'arrivée) */
-@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
     .sheet:is(.sheet-peek, .sheet-mid, .sheet-full):is([data-screen="place"], [data-screen="guide"], [data-screen="lost"], [data-screen="arrived"]) {
         bottom: auto;
         height: auto;
@@ -1369,7 +1373,7 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
 }
 
 /* Panneau latéral : marge basse et padding interne plus généreux (Safari PC, barres d'outils, zoom de page) */
-@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
     .sheet,
     .sheet.sheet-peek,
     .sheet.sheet-mid,
@@ -1381,7 +1385,7 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
 }
 
 /* Marge haute aussi (le panneau touchait le haut de la fenêtre) */
-@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
     .sheet,
     .sheet.sheet-peek,
     .sheet.sheet-mid,
@@ -1393,7 +1397,7 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
 
 /* Panneau PC : le haut de tous les écrans (titre "D'où pars-tu ?", barre de recherche et son anneau de focus)
    ne doit plus être rogné par le bord arrondi du panneau */
-@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
     .sheet .screen { padding-top: 0.9rem; }
     .sheet:is(.sheet-peek, .sheet-mid, .sheet-full):is([data-screen="place"], [data-screen="guide"], [data-screen="lost"], [data-screen="arrived"]) { padding-top: 0; }
 }
@@ -1675,7 +1679,7 @@ html[data-compact] .seg-btn i { display: none; }
 
 /* Ordinateur : au repos, le panneau d'accueil se limite au champ de recherche (la carte garde la place) ; il se
    déploie quand on clique dans le champ, ou dès qu'il contient une saisie donc des résultats */
-@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px) {
     .sheet[data-screen="home"]:not(:focus-within):has(#search-input:placeholder-shown) { bottom: auto; }
     .sheet[data-screen="home"]:not(:focus-within):has(#search-input:placeholder-shown) .screen-scroll { display: none; }
 }
