@@ -165,6 +165,44 @@ export function isSearchable(node) {
 }
 
 // ==========================================
+// FILTRES DE RECHERCHE PAR TYPE
+// ==========================================
+// Chaque lieu cherchable appartient à une famille : salle, service (lieu courant de l'admin :
+// cafétéria, bibliothèque, secrétariat...), toilettes, ou accès (ascenseur, escalier, sortie,
+// passerelle). Un lieu courant compte comme service même si c'est une salle.
+
+export const SEARCH_FILTERS = [
+    { id: 'tout', label: 'Tout' },
+    { id: 'salles', label: 'Salles' },
+    { id: 'services', label: 'Services' },
+    { id: 'toilettes', label: 'Toilettes' },
+    { id: 'acces', label: 'Accès' }
+];
+
+// Famille d'un lieu ('salles', 'services', 'toilettes', 'acces'), ou null s'il n'est pas cherchable
+export function placeKind(node) {
+    if (!isSearchable(node)) return null;
+    if (node.featured === true) return 'services';
+    if (node.type === 'wc') return 'toilettes';
+    if (node.type === 'salle') return 'salles';
+    return 'acces';
+}
+
+// Vrai si le lieu passe le filtre choisi ('tout' ou un filtre inconnu laisse tout passer)
+export function matchesFilter(node, filterId) {
+    if (!filterId || filterId === 'tout' || !SEARCH_FILTERS.some(f => f.id === filterId)) return isSearchable(node);
+    return placeKind(node) === filterId;
+}
+
+// Tous les lieux d'une famille, sans texte tapé : triés par nom, numéros dans l'ordre (P1-900 avant P1-1000)
+export function listByFilter(nodes, filterId, limit = 50) {
+    return (Array.isArray(nodes) ? nodes : [])
+        .filter(node => node && typeof node.name === 'string' && node.name.trim() !== '' && matchesFilter(node, filterId))
+        .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }))
+        .slice(0, limit);
+}
+
+// ==========================================
 // REPÈRES DOCUMENTÉS (sorties, passerelles, ascenseurs)
 // ==========================================
 // Quand aucun nœud n'est marqué "lieu courant" dans l'admin, la recherche vide

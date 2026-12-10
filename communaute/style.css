@@ -490,6 +490,21 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
 
 .screen-head { flex: 0 0 auto; display: flex; flex-direction: column; gap: 0.5rem; }
 
+/* Filtres de recherche par type (accueil) : une ligne qui défile horizontalement si l'écran est étroit */
+.search-filters { display: flex; gap: 0.3rem; overflow-x: auto; scrollbar-width: none; padding: 3px; }
+.search-filters::-webkit-scrollbar { display: none; }
+.filter-chip {
+    flex: 0 0 auto; min-height: 2.25rem; padding: 0.3rem 0.6rem; border-radius: 999px;
+    border: 1.5px solid var(--line, #d6dae2); background: var(--surface, #ffffff); color: var(--ink-2);
+    font: inherit; font-size: 0.8rem; font-weight: 500; cursor: pointer;
+}
+.filter-chip:hover { background: var(--paper-2); }
+.filter-chip:active { background: var(--paper-3, #e3e7ee); }
+.filter-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.filter-chip:focus-visible { outline: 3px solid #1b5fd1; outline-offset: 2px; }
+/* Barre de recherche flottante (fiche réduite) : pas de filtres, ils reviennent quand la fiche s'ouvre */
+.sheet.sheet-peek[data-screen="home"] .search-filters { display: none; }
+
 /* Seule zone qui défile : la fiche, elle, ne bouge pas */
 .screen-scroll {
     flex: 1 1 auto;

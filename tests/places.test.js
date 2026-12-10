@@ -158,6 +158,43 @@ test('la recherche tolère une faute sur un mot de type (escalir, asenceur)', ()
     assert.deepEqual(searchPlaces(nodes, 'escalir', isSearchable).map(n => n.name), ['P1-Escalier-2']);
 });
 
+import { SEARCH_FILTERS, placeKind, matchesFilter, listByFilter } from '../shared/js/places.js';
+
+test('placeKind range chaque lieu cherchable dans une famille', () => {
+    assert.equal(placeKind(node('P1-4000')), 'salles');
+    assert.equal(placeKind(node('Cafétéria', { featured: true })), 'services');
+    assert.equal(placeKind(node('Biblio', { type: 'salle', featured: true })), 'services');
+    assert.equal(placeKind(node('P1-WC', { type: 'wc' })), 'toilettes');
+    assert.equal(placeKind(node('P1-Ascenseur', { type: 'ascenseur' })), 'acces');
+    assert.equal(placeKind(node('P1-Escalier-1', { type: 'escalier' })), 'acces');
+    assert.equal(placeKind(node('P1-Sortie-1', { type: 'couloir' })), 'acces');
+    assert.equal(placeKind(node('P2-C1', { type: 'couloir' })), null);
+    assert.equal(placeKind(null), null);
+});
+
+test('matchesFilter : « tout » et un filtre inconnu acceptent tout lieu cherchable', () => {
+    const salle = node('P1-4000');
+    const couloir = node('P2-C1', { type: 'couloir' });
+    assert.equal(matchesFilter(salle, 'tout'), true);
+    assert.equal(matchesFilter(salle, 'nimporte'), true);
+    assert.equal(matchesFilter(couloir, 'tout'), false);
+    assert.equal(matchesFilter(salle, 'toilettes'), false);
+    assert.ok(SEARCH_FILTERS.every(f => typeof f.label === 'string' && f.label !== ''));
+});
+
+test('la recherche filtrée ne garde que la famille choisie', () => {
+    const nodes = [node('P1-4000'), node('P1-WC', { type: 'wc' }), node('P1-Ascenseur', { type: 'ascenseur' })];
+    const found = searchPlaces(nodes, 'p1', n => matchesFilter(n, 'toilettes')).map(n => n.name);
+    assert.deepEqual(found, ['P1-WC']);
+});
+
+test('listByFilter liste une famille sans texte tapé, numéros dans l\'ordre', () => {
+    const nodes = [node('P1-1000'), node('P1-900'), node('P1-WC', { type: 'wc' }), node('', { type: 'salle' })];
+    assert.deepEqual(listByFilter(nodes, 'salles').map(n => n.name), ['P1-900', 'P1-1000']);
+    assert.deepEqual(listByFilter(nodes, 'toilettes').map(n => n.name), ['P1-WC']);
+    assert.deepEqual(listByFilter(null, 'salles'), []);
+});
+
 test('taper « salle » ne fait pas remonter les toilettes', () => {
     const nodes = [node('P1-4000'), node('P1-WC', { type: 'wc' })];
     assert.equal(matchesSearch(nodes[1], 'salle'), false);

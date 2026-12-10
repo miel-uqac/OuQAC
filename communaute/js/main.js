@@ -31,7 +31,7 @@ import { bindViewport } from './viewport.js';
 import { groupSteps } from './stepGrouper.js';
 import { getConfirmedNodeIndex, getStepRange } from './progress.js';
 import { getMapTapAction, describeLostState, applyNewOrigin, shouldAutoResume, shouldResumeOverLink, getPersistedScreen, getPopAction } from './flow.js';
-import { getSuggestedPlaces, searchPlaces, isSearchable, isLandmark, landmarkGroup } from '../../shared/js/places.js';
+import { getSuggestedPlaces, searchPlaces, isSearchable, isLandmark, landmarkGroup, SEARCH_FILTERS, matchesFilter, listByFilter } from '../../shared/js/places.js';
 import { getBuildings, getBuildingFloors, getFloorAvailability, buildingOfNode, buildingAtPoint, nearestBuilding, planPolygon } from '../../shared/js/buildings.js';
 import { parseDestinationParams, parseActionParam, findNodeByName } from '../../shared/js/links.js';
 import { detectEnv, installMode, bannerDue, gateDue, snoozeUntilFrom, INSTALL_STEPS } from './install.js';
@@ -685,9 +685,37 @@ document.addEventListener('DOMContentLoaded', () => {
         return out;
     }
 
+    // Filtre par type choisi sous la recherche ('tout', 'salles', 'services', 'toilettes', 'acces')
+    let searchFilter = 'tout';
+    const filtersBox = document.getElementById('search-filters');
+    SEARCH_FILTERS.forEach(filter => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'filter-chip';
+        chip.dataset.filter = filter.id;
+        chip.textContent = filter.label;
+        chip.setAttribute('aria-pressed', String(filter.id === searchFilter));
+        chip.addEventListener('click', () => {
+            // Retoucher le filtre actif revient à « Tout »
+            searchFilter = searchFilter === filter.id ? 'tout' : filter.id;
+            filtersBox.querySelectorAll('.filter-chip').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.filter === searchFilter)));
+            renderHomeResults(searchInput.value);
+            resultsScroll.scrollTop = 0;
+        });
+        filtersBox.appendChild(chip);
+    });
+
     function renderHomeResults(query) {
         const q = (query || '').trim();
         searchClear.hidden = q === '';
+        if (q === '' && searchFilter !== 'tout') {
+            // Un filtre sans texte : tous les lieux de cette famille (ex. toutes les toilettes)
+            const listed = listByFilter(nodesData(), searchFilter);
+            const label = SEARCH_FILTERS.find(f => f.id === searchFilter).label.toLowerCase();
+            UI.renderResults(resultsBox, listed, { emptyHint: `Aucun lieu de type « ${label} » dans le plan pour l'instant.`, onPick: pickFromSearch });
+            showSearchPins(listed);
+            return;
+        }
         if (q === '') {
             // Champ vide ou vidé : on retrouve toujours les lieux courants
             hideSearchPins();
@@ -702,8 +730,11 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             return;
         }
-        const matches = searchPlaces(nodesData(), q, isSearchable);
-        UI.renderResults(resultsBox, matches, { emptyHint: 'Essaie un autre mot, un numéro de salle ou un mot-clé.', onPick: pickFromSearch });
+        const matches = searchPlaces(nodesData(), q, node => matchesFilter(node, searchFilter));
+        const hint = searchFilter === 'tout'
+            ? 'Essaie un autre mot, un numéro de salle ou un mot-clé.'
+            : 'Essaie un autre mot, ou le filtre « Tout ».';
+        UI.renderResults(resultsBox, matches, { emptyHint: hint, onPick: pickFromSearch });
         showSearchPins(matches);
     }
 
