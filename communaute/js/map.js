@@ -61,7 +61,7 @@ export function setFloor(floorId) {
 
 // Panneau latéral : grand écran ou paysage bas (la fiche n'est plus au bas de l'écran)
 export function isSidePanel() {
-    return window.matchMedia('(min-width: 720px), (orientation: landscape) and (max-height: 520px)').matches;
+    return window.matchMedia('(min-width: 720px), (orientation: landscape) and (max-height: 520px) and (min-width: 560px)').matches;
 }
 
 // ---- Orientation de la carte (guidage) ----
