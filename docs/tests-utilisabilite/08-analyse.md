@@ -13,7 +13,7 @@ ouvertes `q_*` et le contexte `ctx_*` (liste complète dans `fin.js`, fonction
 `buildPayload`). Le champ `rawJson` garde la session complète en archive.
 
 1. **Récupérer** le fichier des réponses sur le VPS :
-   `scp debian@51.91.158.8:testouqac-collecte/data/reponses.jsonl docs/tests-utilisabilite/resultats/`.
+   `scp <utilisateur>@<ip-du-vps>:testouqac-collecte/data/reponses.jsonl docs/tests-utilisabilite/resultats/`.
    Le dossier est `docs/tests-utilisabilite/resultats/` **non versionné** :
    ne jamais commiter de réponses.
 2. **Générer le brouillon** :
