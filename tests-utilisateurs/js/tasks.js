@@ -71,13 +71,8 @@ const definitions = [
         title: "Passer par l'extérieur",
         scenario: "Il fait très beau. Vous allez du local P2-1 au local V2-1450 et, si c'est possible, vous préférez passer par l'extérieur.",
         timeoutMs: 90_000,
-        // SUSPENDUE avec le PWA (feat/PWA) : l'interface n'a plus de choix
-        // Intérieur / Extérieur (routePrefEnvironment n'est plus modifié nulle part),
-        // la tâche serait impossible à réussir. À remettre à true si le choix revient.
-        enabled: false,
-        // Le critère mesure le choix « Extérieur » + un itinéraire lancé. Le graphe a
-        // 3 chemins extérieurs : « Intérieur » passe par la passerelle, « Extérieur »
-        // sort par P1-Sortie-1 et longe la rue jusqu'à V1 (voir 02-taches.md).
+        // Le critère mesure le choix « Extérieur » (segment « Type de chemin » de
+        // l'aperçu, avec « Intérieur » par défaut et « Le plus court ») + un itinéraire lancé.
         check: (s) =>
             s.routePrefEnvironment === 'outdoor' &&
             nodeName(s.startNode) === 'P2-1' &&
@@ -86,5 +81,5 @@ const definitions = [
     },
 ];
 
-// Seules les tâches actives sont proposées aux participants
+// Seules les tâches actives sont proposées aux participants (enabled: false pour en suspendre une)
 export const tasks = definitions.filter((t) => t.enabled !== false);

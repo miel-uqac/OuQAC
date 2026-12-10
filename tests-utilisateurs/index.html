@@ -27,7 +27,7 @@
         <section class="tu-card">
             <h2>Ce qui se passe</h2>
             <ul>
-                <li>Quatre tâches courtes, environ quatre minutes au total.</li>
+                <li>Cinq tâches courtes, environ cinq minutes au total.</li>
                 <li>Après chaque tâche, une petite question (facile ou difficile).</li>
                 <li>À la fin, un court questionnaire de 10 questions et quelques questions ouvertes.</li>
             </ul>
@@ -84,6 +84,9 @@
         document.getElementById('btn-commencer').addEventListener('click', () => {
             createSession({ sessionId, mode: 'non-modere', pilote });
             clearAppMemory(); // départ propre : pas de trajet ni de lieux récents d'un usage précédent
+            // L'écran d'installation obligatoire du PWA (téléphones) n'est pas l'objet des tâches :
+            // on le saute pour que le temps mesuré ne contienne que la carte.
+            try { sessionStorage.setItem('ouqac.gate.skipped', '1'); } catch { /* sans gravité */ }
             location.href = `../communaute/?testSession=${encodeURIComponent(sessionId)}`;
         });
     </script>

@@ -53,8 +53,9 @@ export function clear() {
 // et fiche en cours (reprise), lieux récents (suggestions de recherche), onglet.
 // À vider avant chaque tâche : sinon la page rechargée rouvrirait la fiche ou le
 // niveau de la tâche précédente et proposerait ses lieux. Les préférences
-// (vibration, contraste) sont gardées : elles ne dépendent pas d'une tâche.
-const APP_MEMORY = { local: ['ouqac.session.v1', 'ouqac.recents.v1'], session: ['ouqac.tab'] };
+// (type de chemin choisi en T5, sans escalier, vibration) sont vidées aussi : le
+// choix « Extérieur » d'une tâche ne doit pas rester pour la suivante.
+const APP_MEMORY = { local: ['ouqac.session.v1', 'ouqac.recents.v1', 'ouqac.prefs.v1'], session: ['ouqac.tab'] };
 
 export function clearAppMemory() {
     for (const key of APP_MEMORY.local) {

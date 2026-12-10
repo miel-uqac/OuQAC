@@ -1,10 +1,9 @@
 # 02 Tâches et scénarios
 
-> **État sur la branche PWA (2026-12-09) : T5 est suspendue.** L'interface du
-> PWA n'a plus de choix Intérieur / Extérieur : la tâche serait impossible à
-> réussir. Le test proposé compte donc **quatre tâches (T1 à T4)**. T5 reste
-> décrite plus bas et dans `tasks.js` (`enabled: false`) pour être remise si le
-> choix revient. Les autres documents du dossier parlent encore de cinq tâches.
+> **Branche PWA (2026-12-09) :** le choix « Type de chemin » (Intérieur, Le plus
+> court, Extérieur) est de retour dans l'aperçu, T5 est donc active. L'écran
+> d'installation obligatoire du PWA (téléphones) est sauté par le test : il ne fait
+> pas partie des tâches.
 
 Cinq tâches, formulées en scénarios (contexte + objectif), sans jamais
 indiquer où cliquer. L'ordre est randomisé entre participants pour éviter
