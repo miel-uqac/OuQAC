@@ -162,6 +162,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     let reframeTimer = null;
+    // Affichage de contrôle du calibrage des plans (développement seulement, chargé à la demande)
+    if (new URLSearchParams(location.search).has('debug')) import('./debug.js').then(m => m.showCalibration());
+
     bindViewport(() => {
         map.invalidateSize({ pan: false });
         clearTimeout(reframeTimer);

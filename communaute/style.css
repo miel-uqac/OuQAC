@@ -1679,3 +1679,10 @@ html[data-compact] .seg-btn i { display: none; }
     .sheet[data-screen="home"]:not(:focus-within):has(#search-input:placeholder-shown) { bottom: auto; }
     .sheet[data-screen="home"]:not(:focus-within):has(#search-input:placeholder-shown) .screen-scroll { display: none; }
 }
+
+/* Ordinateur (grand écran, souris) : tout l'affichage est en rem, on réduit donc la base à 14 px
+ * (au lieu de 16) pour que la fiche, les boutons et les textes prennent moins de place. Les réglages
+ * « Grande » et « Très grande » (html[data-text]) gardent leur valeur : ils passent devant par spécificité. */
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+    html:not([data-text="large"]):not([data-text="xlarge"]) { font-size: 87.5%; }
+}
