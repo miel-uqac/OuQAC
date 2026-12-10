@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     getMapTapAction, getBackTarget, describeLostState, applyNewOrigin, shouldAutoResume,
-    getPersistedScreen, getPopAction
+    getPersistedScreen, getPopAction, shouldResumeOverLink
 } from '../communaute/js/flow.js';
 
 test('toucher une salle : fiche en exploration, départ à l\'étape d\'origine, ignoré en guidage', () => {
@@ -76,4 +76,16 @@ test('Retour : accueil quitte, guidage reste, aperçu d\'un nouveau départ repr
     assert.deepEqual(getPopAction('preview', 'new', false), { type: 'go', target: 'place' });
     assert.deepEqual(getPopAction('origin', 'lost', false), { type: 'go', target: 'lost' });
     assert.deepEqual(getPopAction('place'), { type: 'go', target: 'home' });
+});
+
+test('lien direct pendant un guidage : reprise seulement pour le même trajet', () => {
+    const saved = { screen: 'guide', originId: 'A', destinationId: 'Z', stepIndex: 5 };
+    const base = { saved, sameTab: true, toId: 'Z' };
+    assert.equal(shouldResumeOverLink({ ...base, fromId: 'A' }), true, 'même départ et même destination');
+    assert.equal(shouldResumeOverLink({ ...base, fromId: null }), true, 'lien sans départ : on reprend');
+    assert.equal(shouldResumeOverLink({ ...base, fromId: 'B' }), false, 'autre départ : nouveau trajet, pas de reprise');
+    assert.equal(shouldResumeOverLink({ ...base, toId: 'Y', fromId: 'A' }), false, 'autre destination');
+    assert.equal(shouldResumeOverLink({ ...base, sameTab: false, fromId: 'A' }), false, 'autre session du navigateur');
+    assert.equal(shouldResumeOverLink({ ...base, saved: { ...saved, screen: 'preview' }, fromId: 'A' }), false, 'pas en guidage');
+    assert.equal(shouldResumeOverLink({ saved: null, sameTab: true, toId: 'Z' }), false, 'rien de sauvegardé');
 });

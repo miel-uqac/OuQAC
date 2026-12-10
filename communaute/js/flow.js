@@ -85,6 +85,18 @@ export function shouldAutoResume({ hasSavedTrip, sameBrowserSession }) {
 }
 
 /**
+ * Un lien direct (?depuis=...&vers=...) ouvert pendant un guidage de la même session : reprend-on le trajet en cours ?
+ * Oui seulement si c'est le même trajet : même destination, et soit le lien n'impose pas de départ, soit c'est le même.
+ * Un autre départ est un nouveau trajet : l'aperçu s'ouvre avec ce départ, sans instruction de l'ancien parcours.
+ */
+export function shouldResumeOverLink({ saved, sameTab, fromId = null, toId = null }) {
+    if (!toId || !saved || !sameTab) return false;
+    if (saved.screen !== 'guide' || !saved.originId) return false;
+    if (saved.destinationId !== toId) return false;
+    return !fromId || saved.originId === fromId;
+}
+
+/**
  * Écran à enregistrer pour la reprise après un rechargement.
  * - "Je me suis perdu" et la recherche d'un nouveau départ pendant le guidage
  *   (originMode 'lost') reprennent sur le guidage : le trajet en cours n'est

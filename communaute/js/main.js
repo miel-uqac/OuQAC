@@ -30,7 +30,7 @@ import { Sheet } from './sheet.js';
 import { bindViewport } from './viewport.js';
 import { groupSteps } from './stepGrouper.js';
 import { getConfirmedNodeIndex, getStepRange } from './progress.js';
-import { getMapTapAction, describeLostState, applyNewOrigin, shouldAutoResume, getPersistedScreen, getPopAction } from './flow.js';
+import { getMapTapAction, describeLostState, applyNewOrigin, shouldAutoResume, shouldResumeOverLink, getPersistedScreen, getPopAction } from './flow.js';
 import { getSuggestedPlaces, searchPlaces, isSearchable, isLandmark, landmarkGroup } from '../../shared/js/places.js';
 import { getBuildings, getBuildingFloors, getFloorAvailability, buildingOfNode, buildingAtPoint, nearestBuilding, planPolygon } from '../../shared/js/buildings.js';
 import { parseDestinationParams, parseActionParam, findNodeByName } from '../../shared/js/links.js';
@@ -398,6 +398,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const helpDialog = document.getElementById('help-dialog');
     document.getElementById('btn-help').addEventListener('click', () => {
+        // « sur ce trajet » seulement quand un trajet est identifiable (aperçu, guidage, arrivée)
+        const hasTrip = Boolean(state.startNode && state.endNode && state.activeRoute);
+        document.getElementById('report-label').textContent = hasTrip ? 'Signaler un problème sur ce trajet' : 'Signaler un problème';
+        document.getElementById('report-note').textContent = hasTrip
+            ? "Copie un message avec le départ, la destination et l'étape. Aucune position ni donnée personnelle n'y figure."
+            : "Copie un message avec la version de l'application. Aucune position ni donnée personnelle n'y figure.";
         if (typeof helpDialog.showModal === 'function') helpDialog.showModal();
         else helpDialog.setAttribute('open', '');
     });
@@ -1167,6 +1173,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function endTrip() {
         state.previousTrip = null;
         clearSession();
+        UI.clearAnnouncement(); // le lecteur d'écran ne doit plus annoncer « Étape 8 sur 8 » d'un trajet terminé
         showHome({ restore: false });
         frame('campus');
         if (window.ouqacPwa && window.ouqacPwa.pendingUpdate) window.ouqacPwa.applyUpdate();
@@ -1312,10 +1319,9 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             sameTabNow = window.sessionStorage.getItem(TAB_FLAG) === '1';
         } catch { /* stockage de session indisponible */ }
-        const resumeOverLink = Boolean(
-            to && saved && sameTabNow && saved.screen === 'guide' && saved.originId &&
-            saved.destinationId === to.userData.id && (!from || saved.originId === from.userData.id || state.previousTrip === null)
-        );
+        const resumeOverLink = shouldResumeOverLink({
+            saved, sameTab: sameTabNow, fromId: from ? from.userData.id : null, toId: to ? to.userData.id : null
+        });
 
         if (resumeOverLink && restoreSession(saved)) {
             // trajet repris

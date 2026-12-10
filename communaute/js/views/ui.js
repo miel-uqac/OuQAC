@@ -493,7 +493,14 @@ export function renderPreview({ origin, destination, finalDestination, groupedSt
     if (groupedSteps && groupedSteps.length) {
         const floors = new Set(groupedSteps.map(s => s.toFloor || (s.node && s.node.userData ? s.node.userData.floor : null)).filter(Boolean));
         stats.appendChild(chip('fa-shoe-prints', `${groupedSteps.length} étapes`));
-        if (floors.size > 1) stats.appendChild(chip('fa-layer-group', `${floors.size} niveaux`));
+        // « 2 niveaux » prêtait à confusion avec les boutons de niveau (2, 3, 4) : on dit d'où et jusqu'où l'on va
+        const fromFloor = origin && origin.floor !== undefined ? String(origin.floor) : null;
+        const toFloor = destination && destination.floor !== undefined ? String(destination.floor) : null;
+        if (floors.size > 1) {
+            stats.appendChild(chip('fa-layer-group', fromFloor && toFloor && fromFloor !== toFloor
+                ? `Du niveau ${fromFloor} au niveau ${toFloor}`
+                : `${floors.size} niveaux visités`));
+        }
         if (groupedSteps.some(s => s.kind === 'stairs')) stats.appendChild(chip('fa-stairs', 'Escaliers'));
         else if (groupedSteps.some(s => s.kind === 'elevator')) stats.appendChild(chip('fa-elevator', 'Ascenseur'));
     }
@@ -694,6 +701,11 @@ export function hideResumeBanner() {
 const TITLE_IDS = { place: 'place-name', origin: 'origin-title', preview: 'preview-title', guide: 'guide-title', lost: 'lost-name', arrived: 'arrived-title' };
 
 // Zone d'annonce (lecteur d'écran) : le texte est réécrit pour être relu même s'il est identique
+export function clearAnnouncement() {
+    const el = document.getElementById('sr-status');
+    if (el) el.textContent = '';
+}
+
 export function announce(text) {
     const el = document.getElementById('sr-status');
     if (!el) return;

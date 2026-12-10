@@ -127,7 +127,7 @@
             <div class="help-actions">
                 <button type="button" class="btn btn-ghost btn-wide" id="btn-report">
                     <i class="fa-solid fa-flag" aria-hidden="true"></i>
-                    Signaler un problème sur ce trajet
+                    <span id="report-label">Signaler un problème sur ce trajet</span>
                 </button>
                 <p class="pref-note" id="report-note">Copie un message avec le départ, la destination et l'étape. Aucune position ni donnée personnelle n'y figure.</p>
             </div>
@@ -280,6 +280,11 @@
                             <div class="route-point" id="preview-final-row" hidden><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i><span><span class="route-then">Puis </span><span id="preview-final">—</span></span></div>
                         </div>
                         <p class="preview-time" id="preview-time" hidden><i class="fa-regular fa-clock" aria-hidden="true"></i> <strong id="preview-time-text"></strong></p>
+                        <!-- Dans l'en-tête, donc toujours visible : dans la zone défilante, le pied fixe le recouvrait sur les petits écrans -->
+                        <label class="toggle-row" for="pref-no-stairs">
+                            <input type="checkbox" id="pref-no-stairs" aria-describedby="pmr-note"/>
+                            <span class="toggle-label"><i class="fa-solid fa-wheelchair-move" aria-hidden="true"></i> Sans escalier (PMR)</span>
+                        </label>
                     </div>
                     <div class="screen-scroll">
                         <div class="preview-stats" id="preview-stats"></div>
@@ -291,10 +296,6 @@
                                 <button type="button" role="radio" class="seg-btn" data-env="outdoor" aria-checked="false"><i class="fa-solid fa-tree" aria-hidden="true"></i> Extérieur</button>
                             </div>
                             <p class="pref-note pref-note-flush" id="env-note"></p>
-                            <label class="toggle-row" for="pref-no-stairs">
-                                <input type="checkbox" id="pref-no-stairs" aria-describedby="pmr-note"/>
-                                <span class="toggle-label"><i class="fa-solid fa-wheelchair-move" aria-hidden="true"></i> Sans escalier (PMR)</span>
-                            </label>
                             <label class="toggle-row" for="pref-vibrate">
                                 <input type="checkbox" id="pref-vibrate"/>
                                 <span class="toggle-label"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Vibrer à chaque étape</span>

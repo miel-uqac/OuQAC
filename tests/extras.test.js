@@ -100,8 +100,9 @@ test('signalement : contexte du trajet sans donnée personnelle', () => {
     assert.match(text, /Étape : 6 sur 8 \(Continue tout droit\)/);
     assert.match(text, /Niveau affiché : 4/);
     const empty = buildReport({});
-    assert.match(empty, /Départ : non choisi/);
-    assert.doesNotMatch(empty, /Étape :/);
+    assert.match(empty, /Problème signalé sur OùQAC/);
+    assert.doesNotMatch(empty, /Départ :|Destination :|Étape :/, 'sans trajet : aucune ligne de trajet');
+    assert.match(buildReport({ destination: 'P4-4' }), /Départ : non choisi/);
 });
 
 test('zoomFromWheel : pincer (deltaY négatif) zoome, écarter dézoome, borné', () => {
