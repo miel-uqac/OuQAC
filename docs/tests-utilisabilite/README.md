@@ -53,3 +53,7 @@ dans [`tests-utilisateurs/`](../../tests-utilisateurs/) à la racine du dépôt.
 - Le site public (GitHub Pages depuis `main`) n'est pas à jour :
   les tests utilisent une préview déployée depuis `projet-libre-8web101`
   ou un serveur local.
+
+## Mise en ligne du site de test
+
+Voir [11-mise-en-ligne.md](11-mise-en-ligne.md).

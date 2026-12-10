@@ -1,0 +1,26 @@
+# 11 Mise en ligne du site de test
+
+Le site de test (`testouqac.malobesson.fr`) publie le PWA et le dossier `tests-utilisateurs/`
+du commit courant. L'adresse et l'utilisateur SSH du VPS ne sont pas dans le dépôt (public) :
+
+```bash
+TESTOUQAC_SSH=utilisateur@adresse-du-vps sh scripts/deployer-testouqac.sh
+```
+
+Le script ne touche ni au site `ouqac` ni au service de collecte des réponses
+(`testouqac-collecte`, voir [10-formulaire-sus.md](10-formulaire-sus.md)).
+
+## Pourquoi le manifeste est modifié à la mise en ligne
+
+Sur le site public, l'appli installée a pour portée `/communaute/`. Sur le site de test, la page
+d'accueil du test et le questionnaire final sont dans `/tests-utilisateurs/`, **hors de cette portée** :
+depuis l'appli installée, ils s'ouvraient comme des liens externes (fenêtre de navigateur avec barre
+d'adresse). Le script remplace donc, sur la copie déployée seulement, la portée par la racine du site
+(`scope: "../"`) et le démarrage par le test (`start_url: "../tests-utilisateurs/"`). Le manifeste du
+dépôt (`communaute/manifest.webmanifest`) et le site public ne changent pas.
+
+- Une appli **déjà installée** garde l'ancien manifeste : la désinstaller et la réinstaller (iOS ne met
+  pas le manifeste à jour tout seul ; Android le fait parfois après quelques jours).
+- Dans l'appli installée, ouvrir l'appli démarre sur la page d'accueil du test.
+- Les participants ouvrent le lien dans leur navigateur : l'installation n'est pas demandée pour le test
+  (l'écran d'installation est sauté, voir [02-taches.md](02-taches.md)).
