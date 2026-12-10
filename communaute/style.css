@@ -51,7 +51,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
+    *, *::before, *::after, dialog::backdrop {
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
     }
@@ -1139,7 +1139,7 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
    Les repères sont contre-tournés (.mk) pour rester droits.
    ========================================================================== */
 
-#map.is-rotated { transition: transform var(--rot-time, 0.9s) cubic-bezier(0.45, 0, 0.25, 1); transform-origin: 50% 50%; will-change: transform; backface-visibility: hidden; }
+#map.is-rotated { transition: transform var(--rot-time, 0.9s) cubic-bezier(0.45, 0, 0.25, 1), translate var(--rot-time, 0.9s) cubic-bezier(0.45, 0, 0.25, 1); transform-origin: 50% 50%; will-change: transform, translate; backface-visibility: hidden; }
 
 .map-fab {
     position: absolute;
@@ -1419,10 +1419,8 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
     text-align: center;
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
 }
-.alert-dialog[open] { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; animation: alert-pop 0.18s ease-out; }
+.alert-dialog[open] { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; }
 .alert-dialog::backdrop { background: rgba(10, 14, 22, 0.55); backdrop-filter: blur(2px); }
-@keyframes alert-pop { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .alert-dialog[open] { animation: none; } }
 
 .alert-icon {
     width: 3.4rem;
@@ -1472,9 +1470,10 @@ html[data-compact] .sheet.sheet-mid { height: var(--sheet-max); }
    Mobile : zones blanches au focus d'un champ de texte
    ========================================================================== */
 
-/* Le fond de la page est mi-carte, mi-fiche : si le navigateur laisse apparaître une bande (clavier,
-   barre d'adresse), elle prolonge la carte en haut et la fiche en bas, jamais un blanc */
-html { background: linear-gradient(to bottom, #e9edf2 50%, var(--surface) 50%); }
+/* Le fond de la page est celui de la fiche : sur iPhone, la barre d'outils du clavier (flèches, validation) flotte
+   au-dessus du clavier, hors de la zone visible de la page, et laissait apparaître un fond clair. Elle se fond
+   maintenant dans la fiche, qui est collée juste au-dessus. */
+html { background: var(--surface); }
 body { background: transparent; }
 
 /* Champs : pas de fond ni d'ombre interne natifs (iOS peint un rectangle clair), 16 px minimum pour
@@ -1498,7 +1497,7 @@ body { background: transparent; }
 
 /* Clavier ouvert (zone très basse) : on garde une part de carte visible au lieu de tout couvrir */
 html[data-compact] .sheet.sheet-mid[data-screen="home"],
-html[data-compact] .sheet.sheet-mid[data-screen="origin"] { height: min(calc(var(--vvh) * 0.62), var(--sheet-max)); }
+html[data-compact] .sheet.sheet-mid[data-screen="origin"] { height: min(calc(var(--vvh) * 0.5), var(--sheet-max)); }
 
 /* L'anneau de focus du champ est celui de sa rangée (.search-row:focus-within), pas un rectangle bleu natif */
 .search-input:focus-visible { outline: none; }
@@ -1511,3 +1510,158 @@ html[data-compact] .sheet.sheet-mid[data-screen="origin"] { height: min(calc(var
     .screen-guide .guide-secondary .btn-text { padding: 0.2rem 0.35rem; font-size: 0.85rem; white-space: nowrap; }
     .screen-guide .guide-secondary .btn-text i { display: none; }
 }
+
+/* ==========================================================================
+   Écran d'installation obligatoire
+   ========================================================================== */
+
+.install-gate {
+    position: absolute;
+    inset: 0;
+    z-index: 980;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(var(--safe-top) + 1rem) 1rem calc(var(--safe-bottom) + 1rem);
+    background: var(--surface);
+    overflow-y: auto;
+}
+.gate-card {
+    width: min(26rem, 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.85rem;
+    text-align: center;
+}
+.gate-card .alert-icon { width: 4.5rem; height: 4.5rem; font-size: 2rem; background: var(--accent-soft); }
+.gate-card .alert-title { font-size: 1.5rem; }
+.gate-card .alert-text { font-size: 1rem; }
+.gate-steps { text-align: left; margin: 0; padding-left: 1.3rem; color: var(--ink-2); display: flex; flex-direction: column; gap: 0.5rem; }
+.gate-skip { color: var(--ink-3); text-decoration: underline; margin-top: 0.4rem; }
+
+/* ==========================================================================
+   Mouvement : tout ce qui apparaît ou disparaît s'anime (plus de pop-up sec)
+   ========================================================================== */
+/* Principe :
+   - entrée : une animation CSS dès que l'élément n'est plus [hidden] / que le dialogue est [open] (marche partout) ;
+   - sortie : [hidden] et dialog:not([open]) deviennent transparents, et `display` est animé en mode discret, ce qui
+     garde l'élément affiché le temps du fondu (navigateurs récents ; sinon la sortie est simplement immédiate) ;
+   - on utilise les propriétés `translate` et `scale`, qui s'ajoutent aux `transform` existants (centrage, rotation) sans les écraser ;
+   - prefers-reduced-motion ramène toutes les durées à presque zéro (règle en tête de fichier). */
+:root {
+    --ease-out: cubic-bezier(0.22, 0.7, 0.2, 1);
+    --t-fast: 0.15s;
+    --t-base: 0.24s;
+}
+
+@keyframes ui-in { from { opacity: 0; translate: 0 10px; scale: 0.97; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-screen { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes ui-slide-up { from { opacity: 0; translate: 0 2.5rem; } to { opacity: 1; translate: 0 0; } }
+
+/* Menus déroulants : s'ouvrent depuis leur bouton */
+.pop-menu { transform-origin: top left; }
+.pop-menu-right { transform-origin: top right; }
+
+/* Boutons flottants : fondu à l'apparition (pas de sortie animée nécessaire) */
+.map-fab:not([hidden]) { animation: ui-fade var(--t-base) ease both; }
+
+/* Écran de la fiche : le nouveau contenu arrive en douceur (la hauteur de la fiche s'anime déjà) */
+.screen:not([hidden]) { animation: ui-screen var(--t-base) var(--ease-out) both; }
+
+/* Navigateurs sans transition de `display` : entrée par animation, sortie immédiate */
+@supports not (transition-behavior: allow-discrete) {
+    .pop-menu:not([hidden]), .resume-banner:not([hidden]), .offline-status:not([hidden]), .app-message:not([hidden]),
+    dialog[open] { animation: ui-in var(--t-base) var(--ease-out) both; }
+    .loading-overlay:not([hidden]), .data-error:not([hidden]), .install-gate:not([hidden]),
+    .viewing-note:not([hidden]), .preview-error:not([hidden]), dialog[open]::backdrop { animation: ui-fade var(--t-base) ease both; }
+    dialog.step-big[open] { animation: ui-slide-up 0.3s var(--ease-out) both; }
+}
+
+/* Retour d'appui et survol */
+.btn, .btn-text, .menu-item, .chip-btn, .result-item, .map-fab, .sheet-handle {
+    transition: background-color var(--t-fast) ease, color var(--t-fast) ease, scale 0.12s var(--ease-out), opacity var(--t-fast) ease;
+}
+.btn:active, .map-fab:active, .chip-btn:active { scale: 0.97; }
+.menu-item:active, .result-item:active { scale: 0.99; }
+.btn:disabled:active { scale: 1; }
+
+@supports (transition-behavior: allow-discrete) {
+    /* Entrée ET sortie par transition : l'état de départ (@starting-style) est celui de la sortie */
+    .pop-menu, .resume-banner, .offline-status, .app-message, .loading-overlay, .data-error, .install-gate, .viewing-note, .preview-error {
+        transition: opacity var(--t-base) ease, translate var(--t-base) var(--ease-out), scale var(--t-base) var(--ease-out), display var(--t-base) allow-discrete;
+    }
+    .pop-menu[hidden], .resume-banner[hidden], .offline-status[hidden], .app-message[hidden] {
+        opacity: 0; translate: 0 8px; scale: 0.97; pointer-events: none;
+    }
+    .loading-overlay[hidden], .data-error[hidden], .install-gate[hidden], .viewing-note[hidden], .preview-error[hidden] {
+        opacity: 0; pointer-events: none;
+    }
+    @starting-style {
+        .pop-menu:not([hidden]), .resume-banner:not([hidden]), .offline-status:not([hidden]), .app-message:not([hidden]) {
+            opacity: 0; translate: 0 8px; scale: 0.97;
+        }
+        .loading-overlay:not([hidden]), .data-error:not([hidden]), .install-gate:not([hidden]), .viewing-note:not([hidden]), .preview-error:not([hidden]) {
+            opacity: 0;
+        }
+    }
+
+    dialog {
+        transition: opacity var(--t-base) ease, translate var(--t-base) var(--ease-out), scale var(--t-base) var(--ease-out), display var(--t-base) allow-discrete, overlay var(--t-base) allow-discrete;
+    }
+    dialog:not([open]) { opacity: 0; translate: 0 10px; scale: 0.97; }
+    dialog.step-big:not([open]) { translate: 0 2.5rem; scale: 1; }
+    dialog::backdrop { transition: opacity var(--t-base) ease, display var(--t-base) allow-discrete, overlay var(--t-base) allow-discrete; }
+    dialog:not([open])::backdrop { opacity: 0; }
+    @starting-style {
+        dialog[open] { opacity: 0; translate: 0 10px; scale: 0.97; }
+        dialog.step-big[open] { translate: 0 2.5rem; scale: 1; }
+        dialog[open]::backdrop { opacity: 0; }
+    }
+}
+
+/* Clavier ouvert sur téléphone (zone visible basse, écran étroit) : la fiche de recherche reste petite
+   (champ + un ou deux résultats) pour laisser la carte visible */
+@media (max-width: 719px) and (max-height: 640px) {
+    .sheet.sheet-mid[data-screen="home"],
+    .sheet.sheet-mid[data-screen="origin"] { height: min(calc(var(--vvh) * 0.4), 13rem, var(--sheet-max)); }
+}
+@media (max-width: 719px) {
+    html[data-compact] .sheet.sheet-mid[data-screen="home"],
+    html[data-compact] .sheet.sheet-mid[data-screen="origin"] { height: min(calc(var(--vvh) * 0.4), 11.5rem, var(--sheet-max)); }
+}
+
+/* Le clavier réduit la zone visible d'un coup : on anime ce changement de hauteur (après le premier calcul,
+   pour ne rien animer au chargement) afin que la fiche suive le clavier au lieu de sauter */
+html.vv-animate #app { transition: height 0.28s var(--ease-out), top 0.28s var(--ease-out); }
+
+/* Choix du type de chemin (intérieur / plus court / extérieur) */
+.seg { display: flex; gap: 0.25rem; padding: 0.2rem; background: var(--paper-2); border-radius: 999px; margin-bottom: 0.2rem; }
+.seg-btn {
+    flex: 1 1 0; min-height: 2.5rem; padding: 0.35rem 0.5rem; border: none; border-radius: 999px;
+    background: transparent; color: var(--ink-2); font-size: 0.85rem; font-weight: 500;
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;
+    transition: background-color var(--t-base) ease, color var(--t-base) ease, box-shadow var(--t-base) ease;
+}
+.seg-btn[aria-checked="true"] { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; box-shadow: var(--shadow-1); }
+.seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pref-note-flush { padding-left: 0.2rem; margin-bottom: 0.4rem; }
+html[data-compact] .seg-btn i { display: none; }
+
+/* Étape suivante ou précédente : le contenu de la carte arrive en glissant, la carte reste en place */
+@keyframes guide-swap { from { opacity: 0; translate: var(--swap-x, 0) 0; } to { opacity: 1; translate: 0 0; } }
+.guide-card.is-swapping .guide-icon,
+.guide-card.is-swapping .guide-text { animation: guide-swap 0.28s var(--ease-out) both; }
+.guide-card.is-swapping .guide-text { animation-delay: 0.03s; }
+
+/* Repère de l'étape active : il est recréé à chaque étape, il apparaît donc en grandissant plutôt que de surgir */
+@keyframes ring-in { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
+.pin-active .active-ring { animation: ring-in 0.32s var(--ease-out) both; }
+.pin-active .active-arrow, .pin-active .step-chip { animation: ui-fade 0.32s ease both; }
+
+/* Plans d'étage : fondu lors d'un changement de niveau (voir setFloor dans map.js) */
+.leaflet-image-layer { transition: opacity 0.3s ease; }
+
+/* Tronçon actif du tracé : fondu à l'apparition (voir drawRoute) */
+.route-seg-in { animation: ui-fade 0.35s ease both; }

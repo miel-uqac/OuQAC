@@ -22,11 +22,41 @@ import { createMapInstance, createOverlays, updateFloorOverlays } from '../../sh
 export const map = createMapInstance(CONFIG.MAP_OPTS, null, CONFIG.UQAC_COORDS);
 const allOverlays = createOverlays(CONFIG.PLANS);
 
+const FADE_MS = 300;
+const removeTimers = new Map();
+let floorShownOnce = false;
+
 setFloor('0');
 
+// Changement de niveau : les plans se fondent l'un dans l'autre (le plan qui part reste le temps du fondu) au lieu
+// de claquer d'un coup. Le tout premier appel, avant que la carte soit affichée, reste immédiat.
 export function setFloor(floorId) {
     state.currentFloor = String(floorId);
-    updateFloorOverlays(map, allOverlays, CONFIG.PLANS, floorId);
+    if (!floorShownOnce) {
+        floorShownOnce = true;
+        updateFloorOverlays(map, allOverlays, CONFIG.PLANS, floorId);
+        return;
+    }
+    const wanted = new Set(CONFIG.PLANS.filter(plan => String(plan.floor) === state.currentFloor).map(plan => plan.id));
+    Object.entries(allOverlays).forEach(([id, overlay]) => {
+        clearTimeout(removeTimers.get(id));
+        const shown = map.hasLayer(overlay);
+        if (wanted.has(id)) {
+            if (!shown) {
+                overlay.setOpacity(0);
+                overlay.addTo(map);
+                requestAnimationFrame(() => requestAnimationFrame(() => overlay.setOpacity(1)));
+            } else {
+                overlay.setOpacity(1);
+            }
+        } else if (shown) {
+            overlay.setOpacity(0);
+            // Retiré une fois le fondu fini, sauf si ce plan est redevenu celui du niveau affiché entre-temps
+            removeTimers.set(id, setTimeout(() => {
+                if (!CONFIG.PLANS.some(plan => plan.id === id && String(plan.floor) === state.currentFloor)) map.removeLayer(overlay);
+            }, FADE_MS + 40));
+        }
+    });
 }
 
 // Panneau latéral : grand écran ou paysage bas (la fiche n'est plus au bas de l'écran)
@@ -40,6 +70,9 @@ export function isSidePanel() {
 // de l'écran et non ceux de la carte) ; le bouton boussole rend la main.
 let rotation = 0;
 const PAN_SECONDS = 0.9; // durée commune du glissement et de la rotation (voir --rot-time dans style.css)
+// Marge ajoutée tout autour du conteneur tourné : le glissement d'une étape à l'autre décale le conteneur (voir glideRotated),
+// sans cette marge un coin vide apparaîtrait pendant le mouvement
+const GLIDE_SLACK = 150;
 
 export function getRotation() {
     return rotation;
@@ -57,12 +90,12 @@ export function setRotation(deg, force = false) {
     root.style.setProperty('--map-rot', `${rotation}deg`);
     if (rotation === 0) {
         mapEl.classList.remove('is-rotated');
-        Object.assign(mapEl.style, { left: '', top: '', width: '', height: '', transform: '' });
+        Object.assign(mapEl.style, { left: '', top: '', width: '', height: '', transform: '', translate: '' });
         ['dragging', 'touchZoom', 'scrollWheelZoom', 'doubleClickZoom', 'boxZoom'].forEach(h => map[h] && map[h].enable());
     } else {
         const w = app.clientWidth;
         const h = app.clientHeight;
-        const d = Math.ceil(Math.hypot(w, h)) + 4;
+        const d = Math.ceil(Math.hypot(w, h)) + 4 + 2 * GLIDE_SLACK;
         mapEl.classList.add('is-rotated');
         Object.assign(mapEl.style, {
             left: `${(w - d) / 2}px`, top: `${(h - d) / 2}px`, width: `${d}px`, height: `${d}px`,
@@ -114,10 +147,81 @@ function claimAnimation(seconds) {
     return free;
 }
 
+// Glissement à la même courbe que la rotation CSS (cubic-bezier(0.45, 0, 0.25, 1), voir --rot-time) : la carte qui tourne
+// et celle qui glisse partent, accélèrent et s'arrêtent ensemble. Le panTo de Leaflet a sa propre courbe (frein brutal
+// en fin de course), d'où un décalage entre les deux mouvements.
+function bezierEase(x1, y1, x2, y2) {
+    const coord = (t, a, b) => 3 * a * t * (1 - t) ** 2 + 3 * b * t * t * (1 - t) + t ** 3;
+    return x => {
+        let lo = 0, hi = 1, t = x;
+        for (let i = 0; i < 24; i++) {
+            const cx = coord(t, x1, x2);
+            if (Math.abs(cx - x) < 1e-5) break;
+            if (cx < x) lo = t; else hi = t;
+            t = (lo + hi) / 2;
+        }
+        return coord(t, y1, y2);
+    };
+}
+const ROTATION_EASE = bezierEase(0.45, 0, 0.25, 1);
+let panFrame = 0;
+function glideTo(center, seconds) {
+    cancelAnimationFrame(panFrame);
+    const total = map.project(center).subtract(map.project(map.getCenter()));
+    if (Math.abs(total.x) + Math.abs(total.y) < 0.5) return;
+    const start = performance.now();
+    let applied = L.point(0, 0);
+    const stop = () => cancelAnimationFrame(panFrame);
+    map.once('dragstart', stop);
+    const tick = now => {
+        const p = Math.min(1, (now - start) / (seconds * 1000));
+        const wanted = total.multiplyBy(ROTATION_EASE(p));
+        const step = wanted.subtract(applied);
+        applied = wanted;
+        if (Math.abs(step.x) > 0.01 || Math.abs(step.y) > 0.01) map.panBy(step, { animate: false });
+        if (p < 1) panFrame = requestAnimationFrame(tick);
+        else map.off('dragstart', stop);
+    };
+    panFrame = requestAnimationFrame(tick);
+}
+
+// Carte déjà tournée : on place la vue sur la destination tout de suite, puis le conteneur revient de l'ancienne position
+// à la nouvelle par une transition CSS de `translate`, avec la même durée et la même courbe que la rotation. Plus aucun
+// calcul par image côté JavaScript : rotation et glissement sont animés ensemble par le navigateur.
+function cssVector(value) {
+    const parts = String(value || '').match(/-?[\d.]+/g);
+    return parts && parts.length ? { x: Number(parts[0]), y: Number(parts[1] ?? 0) } : { x: 0, y: 0 };
+}
+function glideRotated(center, zoom) {
+    const mapEl = map.getContainer();
+    const style = getComputedStyle(mapEl);
+    const matrix = new DOMMatrix(style.transform === 'none' ? undefined : style.transform);
+    const current = cssVector(style.translate === 'none' ? '' : style.translate);
+    const before = map.project(map.getCenter(), map.getZoom());
+    const after = map.project(center, map.getZoom());
+    const delta = { x: after.x - before.x, y: after.y - before.y };
+    // Position visuelle de départ (écran) = décalage en cours + déplacement de la vue tourné de l'angle visuel actuel
+    const start = {
+        x: current.x + matrix.a * delta.x + matrix.c * delta.y,
+        y: current.y + matrix.b * delta.x + matrix.d * delta.y
+    };
+    if (Math.hypot(start.x, start.y) > GLIDE_SLACK * 0.95) return false; // trop loin pour la marge : glissement classique
+    cancelAnimationFrame(panFrame);
+    map.stop();
+    map.setView(center, zoom, { animate: false });
+    // Saut sans transition vers la position de départ, puis retour animé à zéro (la rotation en cours n'est pas interrompue)
+    mapEl.style.transition = 'transform var(--rot-time, 0.9s) cubic-bezier(0.45, 0, 0.25, 1)';
+    mapEl.style.translate = `${start.x}px ${start.y}px`;
+    void mapEl.offsetWidth;
+    mapEl.style.transition = '';
+    mapEl.style.translate = '0px 0px';
+    return true;
+}
+
 // Place un point au centre de la zone libre
 export function focusOn(latlng, { zoom = 20, animate = true } = {}) {
     if (!latlng) return;
-    if (animate) animate = claimAnimation(PAN_SECONDS + 0.3);
+    cancelAnimationFrame(panFrame);
     const targetZoom = Math.min(Math.max(zoom, map.getMinZoom() || 16), map.getMaxZoom() || 22);
     const free = getFreeRect();
     const app = document.getElementById('app');
@@ -129,9 +233,12 @@ export function focusOn(latlng, { zoom = 20, animate = true } = {}) {
     const dy = -sx * Math.sin(rad) + sy * Math.cos(rad);
     const point = map.project(latlng, targetZoom).subtract([dx, dy]);
     const center = map.unproject(point, targetZoom);
+    const sameZoom = Math.abs(map.getZoom() - targetZoom) < 0.01;
+    if (animate && sameZoom && rotation !== 0 && map.getContainer().classList.contains('is-rotated') && glideRotated(center, targetZoom)) return;
+    if (animate) animate = claimAnimation(PAN_SECONDS + 0.3);
     if (!animate) map.setView(center, targetZoom, { animate: false });
     // Même zoom : simple glissement lent, synchronisé avec la rotation (flyTo saccade sur une carte tournée)
-    else if (Math.abs(map.getZoom() - targetZoom) < 0.01) map.panTo(center, { animate: true, duration: PAN_SECONDS, easeLinearity: 0.2 });
+    else if (sameZoom) glideTo(center, PAN_SECONDS);
     else map.flyTo(center, targetZoom, { duration: PAN_SECONDS + 0.3 });
     return;
 }

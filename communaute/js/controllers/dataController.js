@@ -33,6 +33,20 @@ import * as PathCtrl from './pathController.js';
 import * as UI from '../views/ui.js';
 import { state } from '../state.js';
 
+// Extérieur du campus et pavillons sans plan (graph/exterieur.json, généré depuis OpenStreetMap). Il complète le graphe
+// de l'équipe sans le modifier : s'il manque ou est illisible, l'application garde le graphe intérieur seul.
+async function loadOutdoorData() {
+    try {
+        const response = await fetch('../graph/exterieur.json', { cache: 'no-store' });
+        if (!response.ok) return {};
+        const data = await response.json();
+        return Array.isArray(data.nodes) && Array.isArray(data.paths) ? data : {};
+    } catch (error) {
+        console.warn("Extérieur du campus indisponible (graph/exterieur.json) :", error);
+        return {};
+    }
+}
+
 export async function loadGraphData(onRetry) {
     // Indicateur de chargement tant que la recherche n'est pas prête
     UI.showLoadingIndicator();
@@ -51,16 +65,13 @@ export async function loadGraphData(onRetry) {
         }
 
         const data = await response.json();
+        const outdoor = await loadOutdoorData();
 
-        // On dessine tous les nœuds
-        if (data.nodes) {
-            data.nodes.forEach(nodeData => NodeCtrl.renderNode(nodeData));
-        }
+        // On dessine tous les nœuds (graphe de l'équipe, puis extérieur du campus)
+        [data, outdoor].forEach(part => (part.nodes || []).forEach(nodeData => NodeCtrl.renderNode(nodeData)));
 
         // Ensuite on dessine les chemins
-        if (data.paths) {
-            data.paths.forEach(pathData => PathCtrl.renderPath(pathData));
-        }
+        [data, outdoor].forEach(part => (part.paths || []).forEach(pathData => PathCtrl.renderPath(pathData)));
 
         state.dataReady = true;
         UI.hideLoadingIndicator();

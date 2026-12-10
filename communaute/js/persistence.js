@@ -96,7 +96,7 @@ export function saveRecents(list) {
 
 export function loadPrefs() {
     const storage = readStorage();
-    const defaults = { vibrate: true };
+    const defaults = { vibrate: true, environment: 'indoor' };
     if (!storage) return defaults;
     try {
         const data = JSON.parse(storage.getItem(PREFS_KEY) || '{}');

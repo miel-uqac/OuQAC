@@ -118,6 +118,7 @@ export function confirmDialog({ title, text, confirmLabel = 'Confirmer', cancelL
 
 export function showScreen(name) {
     if (!SCREENS.includes(name)) return;
+    if (name !== 'guide') lastGuideIndex = null; // le premier affichage d'une étape ne glisse pas
     document.querySelectorAll('.screen[data-screen]').forEach(el => {
         el.hidden = el.getAttribute('data-screen') !== name;
     });
@@ -397,6 +398,7 @@ function renderResultItem(data, onPick, override = {}) {
 
 function describeNode(data) {
     const parts = [];
+    if (data.pavilion) return `Pavillon ${data.pavilion} · plan intérieur non disponible`;
     if (data.type === 'wc') parts.push('Toilettes');
     else if (data.type === 'salle') parts.push('Salle');
     else if (data.type === 'ascenseur') parts.push('Ascenseur');
@@ -435,7 +437,7 @@ export function renderPlaceCard(node, { onClose, onGo }) {
         escalier: 'Escalier',
         couloir: 'Repère'
     })[node.type] || 'Lieu';
-    sub.textContent = `${typeLabel} · Niveau ${node.floor}`;
+    sub.textContent = node.pavilion ? `Pavillon ${node.pavilion} · plan intérieur non disponible` : `${typeLabel} · Niveau ${node.floor}`;
 
     const items = [];
     if (node.featured) {
@@ -468,7 +470,13 @@ export function renderPlaceCard(node, { onClose, onGo }) {
  * mode : 'ok' (trajet calculé), 'noroute' (aucun chemin), 'same' (départ = destination).
  * Les actions de pied de fiche suivent le mode : démarrer seulement si le trajet existe.
  */
-export function renderPreview({ origin, destination, finalDestination, groupedSteps, warning, noStairs, mode, durationText, vibrate }, handlers) {
+const ENV_NOTES = {
+    indoor: 'Passe par l\'intérieur des pavillons quand c\'est possible, et ne sort que si c\'est nécessaire.',
+    any: 'Prend le trajet le plus court, qu\'il passe par l\'intérieur ou par l\'extérieur.',
+    outdoor: 'Préfère les chemins extérieurs (cours, trottoirs) quand ils existent.'
+};
+
+export function renderPreview({ origin, destination, finalDestination, groupedSteps, warning, noStairs, mode, durationText, vibrate, environment }, handlers) {
     document.getElementById('preview-from').textContent = origin ? origin.name : '—';
     document.getElementById('preview-to').textContent = destination ? destination.name : '—';
     // Avec un arrêt, la destination affichée est l'arrêt ; la destination finale suit
@@ -493,6 +501,12 @@ export function renderPreview({ origin, destination, finalDestination, groupedSt
     const toggle = document.getElementById('pref-no-stairs');
     toggle.checked = !!noStairs;
     toggle.onchange = () => handlers.onToggleNoStairs(toggle.checked);
+    const env = ENV_NOTES[environment] ? environment : 'indoor';
+    document.querySelectorAll('#pref-environment .seg-btn').forEach(btn => {
+        btn.setAttribute('aria-checked', String(btn.dataset.env === env));
+        btn.onclick = () => { if (btn.dataset.env !== env && handlers.onSetEnvironment) handlers.onSetEnvironment(btn.dataset.env); };
+    });
+    document.getElementById('env-note').textContent = ENV_NOTES[env];
     const vib = document.getElementById('pref-vibrate');
     vib.checked = vibrate !== false;
     vib.onchange = () => handlers.onToggleVibrate && handlers.onToggleVibrate(vib.checked);
@@ -566,7 +580,25 @@ function chip(iconClass, label) {
 // GUIDAGE
 // ===================================
 
+// Le contenu de l'étape glisse et se fond à chaque changement (vers l'avant ou l'arrière), au lieu d'être remplacé d'un coup
+let lastGuideIndex = null;
+function animateGuideCard(index) {
+    const card = document.getElementById('guide-card');
+    const direction = lastGuideIndex === null || index === lastGuideIndex ? 0 : index > lastGuideIndex ? 1 : -1;
+    lastGuideIndex = index;
+    if (!direction) return;
+    card.style.setProperty('--swap-x', `${direction * 14}px`);
+    card.classList.remove('is-swapping');
+    void card.offsetWidth; // relance l'animation
+    card.classList.add('is-swapping');
+}
+
+export function resetGuideAnimation() {
+    lastGuideIndex = null;
+}
+
 export function renderGuide(step, index, total, { timeText, onPrev, onNext, onOverview, onLost, onArrived, onFloorAck, floorAckLabel }) {
+    animateGuideCard(index);
     document.getElementById('guide-progress').textContent = `Étape ${index + 1} sur ${total}${timeText ? ` · ${timeText}` : ''}`;
     document.getElementById('guide-title').textContent = step.title;
     const detailEl = document.getElementById('guide-detail');

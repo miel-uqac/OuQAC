@@ -85,7 +85,8 @@ const screen = () => document.getElementById('sheet').dataset.screen;
 const type = async (id, text) => { const i = document.getElementById(id); i.focus(); i.value = text; i.dispatchEvent(new Event('input', { bubbles: true })); await wait(250); };
 const buttonByText = (root, text) => [...root.querySelectorAll('button')].find(b => b.offsetParent && b.textContent.trim() === text);
 // Éléments visibles de l'écran courant qui dépassent de la fenêtre
-const overflowing = () => {
+const overflowing = async () => {
+    await wait(400); // les écrans arrivent en fondu avec un léger glissement : on mesure une fois posés
     const out = [];
     document.querySelectorAll('.screen:not([hidden]) *, #sheet').forEach(e => {
         const r = e.getBoundingClientRect();
@@ -128,6 +129,14 @@ async function scenario(chrome, base, name, { width, height, mobile }) {
     await run(`document.querySelector('#origin-results button').click(); return 1`);
     check('aperçu du trajet', await run(`return await until(() => screen() === 'preview')`));
     check('aperçu : étapes listées', await run(`return document.getElementById('preview-steps').children.length > 3`));
+    check('aperçu : choix intérieur / extérieur', await run(`
+        const btns = [...document.querySelectorAll('#pref-environment .seg-btn')];
+        if (btns.length !== 3 || btns[0].getAttribute('aria-checked') !== 'true') return false;
+        btns[1].click(); await new Promise(r => setTimeout(r, 500));
+        const ok = document.querySelector('#pref-environment [data-env="any"]').getAttribute('aria-checked') === 'true'
+            && document.getElementById('preview-steps').children.length > 3 && document.getElementById('env-note').textContent.includes('plus court');
+        document.querySelector('#pref-environment [data-env="indoor"]').click(); await new Promise(r => setTimeout(r, 500));
+        return ok && document.querySelector('#pref-environment [data-env="indoor"]').getAttribute('aria-checked') === 'true';`));
     check('aperçu sans débordement', JSON.stringify(await run(`return overflowing()`)) === '[]', JSON.stringify(await run(`return overflowing()`)));
 
     await run(`document.getElementById('btn-start').click(); return 1`);
@@ -147,6 +156,27 @@ async function scenario(chrome, base, name, { width, height, mobile }) {
     check('Arrêter ramène à l\'accueil', await run(`return await until(() => screen() === 'home')`));
 }
 
+// Pavillon sans plan intérieur : cherché, ouvert, puis atteint par l'extérieur depuis une salle du Principal
+async function pavilionScenario(chrome, base) {
+    console.log('\nPavillon sans plan (extérieur)');
+    await chrome.size(390, 844, true);
+    await chrome.goto(`${base}/communaute/?nosw=1`);
+    const run = code => chrome.run(PAGE_TOOLS + code);
+    await run(`await until(() => screen() === 'home'); await type('search-input', 'pavillon des arts'); return 1`);
+    check('la recherche trouve le pavillon des arts', await run(`return await until(() => document.querySelector('#results button'))`));
+    await run(`document.querySelector('#results button').click(); return 1`);
+    check('fiche du pavillon', await run(`return await until(() => screen() === 'place')`));
+    check('la fiche annonce l\'absence de plan intérieur', await run(`return document.getElementById('place-sub').textContent.includes('plan intérieur non disponible')`));
+    await run(`buttonByText(document, 'Y aller').click(); return 1`);
+    await run(`await until(() => screen() === 'origin'); await type('origin-input', 'P1-6350'); return 1`);
+    await run(`await until(() => document.querySelector('#origin-results button')); document.querySelector('#origin-results button').click(); return 1`);
+    check('aperçu du trajet vers le pavillon', await run(`return await until(() => screen() === 'preview')`));
+    check('trajet par l\'extérieur : sortie du bâtiment et arrivée au pavillon', await run(`
+        const text = document.getElementById('preview-steps').textContent;
+        return /Sor(s|tir)/.test(text) && text.includes('Pavillon des arts');`));
+    check('aperçu du pavillon sans erreur de calcul', await run(`return !document.getElementById('preview-error').offsetParent && document.getElementById('preview-steps').children.length > 2`));
+}
+
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}`;
 let chrome = null;
@@ -154,6 +184,7 @@ try {
     chrome = await launchChrome(9600 + Math.floor(Math.random() * 300));
     await scenario(chrome, base, 'Téléphone', { width: 390, height: 844, mobile: true });
     await scenario(chrome, base, 'PC', { width: 1280, height: 720, mobile: false });
+    await pavilionScenario(chrome, base);
     check('aucune erreur JavaScript', chrome.errors.length === 0, chrome.errors.join(' | '));
 } catch (error) {
     console.error(error.message);

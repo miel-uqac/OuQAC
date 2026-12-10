@@ -60,4 +60,6 @@ export function bindViewport(onChange = () => {}) {
     window.addEventListener('resize', schedule);
     window.addEventListener('orientationchange', schedule);
     apply();
+    // Les changements suivants (clavier, rotation) sont animés par le CSS ; pas le premier calcul
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('vv-animate')));
 }

@@ -129,10 +129,12 @@ export function drawRoute({ route, steps, stepIndex, floor, arrowDeg = 0 }) {
             if (!from || !to) return;
             if (String(from.userData.floor) !== String(floor) || String(to.userData.floor) !== String(floor)) return;
             const points = segmentLatLngs(path, from, to);
+            // Le tronçon actif (et son liseré) apparaît en fondu ; les autres restent tels quels pour ne pas clignoter à chaque étape
+            const fade = kind === 'active' ? 'route-seg-in' : undefined;
             if (kind === 'active' || kind === 'done') {
-                L.polyline(points, { color: '#ffffff', weight: SEGMENT_STYLES[kind].weight + 4, opacity: 0.9, interactive: false, lineCap: 'round' }).addTo(routeGroup);
+                L.polyline(points, { color: '#ffffff', weight: SEGMENT_STYLES[kind].weight + 4, opacity: 0.9, interactive: false, lineCap: 'round', className: fade }).addTo(routeGroup);
             }
-            L.polyline(points, { ...SEGMENT_STYLES[kind], interactive: false, lineCap: 'round', lineJoin: 'round' }).addTo(routeGroup);
+            L.polyline(points, { ...SEGMENT_STYLES[kind], interactive: false, lineCap: 'round', lineJoin: 'round', className: fade }).addTo(routeGroup);
         });
     });
 
