@@ -25,9 +25,18 @@ La règle est dans le bloc `testouqac.malobesson.fr` du Caddyfile du VPS (pas da
 @appSansTest {
     path /communaute /communaute/ /communaute/index.html
     not query testSession=*
+    header Sec-Fetch-Mode navigate
 }
 redir @appSansTest /tests-utilisateurs/ 302
 ```
+
+**La ligne `header Sec-Fetch-Mode navigate` est indispensable.** Sans elle, le service worker de l'appli
+télécharge `/communaute/` pour son cache hors ligne, reçoit la redirection et met en cache une réponse
+« redirigée » ; le navigateur refuse ensuite de la servir (Safari : « Response served by service worker has
+redirections »), et la page ne se recharge plus dès la deuxième tâche. Seules les navigations de l'utilisateur
+sont redirigées ; le téléchargement du cache (mode `cors`) reçoit la vraie page. Un navigateur qui a déjà
+enregistré le service worker pendant que la redirection était mal réglée garde un cache faussé : fermer la
+fenêtre privée, ou effacer les données du site, suffit.
 
 ## Pourquoi le manifeste est modifié à la mise en ligne
 
