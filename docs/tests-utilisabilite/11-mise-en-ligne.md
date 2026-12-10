@@ -10,6 +10,25 @@ TESTOUQAC_SSH=utilisateur@adresse-du-vps sh scripts/deployer-testouqac.sh
 Le script ne touche ni au site `ouqac` ni au service de collecte des réponses
 (`testouqac-collecte`, voir [10-formulaire-sus.md](10-formulaire-sus.md)).
 
+## Ce site ne sert que le test
+
+Toute requête vers la page de l'appli (`/communaute/`, `/communaute`, `/communaute/index.html`) **sans**
+`?testSession=…` est renvoyée (302) vers `/tests-utilisateurs/` : un lien direct, un favori ou l'appli
+installée arrivent sur l'accueil du test. Avec `?testSession=…` (ce que le test ajoute lui-même), la page
+de l'appli est servie ; ses fichiers (`/communaute/js/…`, `sw.js`, manifeste) restent accessibles, le test
+en a besoin. La racine `/` renvoie aussi au test. L'accueil et le questionnaire final renvoient vers
+`https://ouqac.malobesson.fr` pour essayer l'application librement.
+
+La règle est dans le bloc `testouqac.malobesson.fr` du Caddyfile du VPS (pas dans le dépôt) :
+
+```
+@appSansTest {
+    path /communaute /communaute/ /communaute/index.html
+    not query testSession=*
+}
+redir @appSansTest /tests-utilisateurs/ 302
+```
+
 ## Pourquoi le manifeste est modifié à la mise en ligne
 
 Sur le site public, l'appli installée a pour portée `/communaute/`. Sur le site de test, la page

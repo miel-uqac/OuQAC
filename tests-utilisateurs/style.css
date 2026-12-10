@@ -86,6 +86,8 @@ body.tu-page {
     margin-top: 10px;
 }
 
+.tu-free-note a { color: var(--tu-primary); font-weight: 600; }
+
 .tu-note {
     color: var(--tu-muted);
     font-size: 0.9rem;
