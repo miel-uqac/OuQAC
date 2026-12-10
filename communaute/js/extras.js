@@ -113,10 +113,14 @@ export function rankNearest(candidates, ref) {
  * (ni position, ni identifiant d'appareil).
  */
 export function buildReport({ version, origin, destination, stepIndex, stepCount, stepTitle, noStairs, floor }) {
-    const lines = ['Problème sur un trajet OùQAC', `Version : ${version || 'inconnue'}`];
-    lines.push(`Départ : ${origin || 'non choisi'}`);
-    lines.push(`Destination : ${destination || 'non choisie'}`);
-    lines.push(`Option sans escalier : ${noStairs ? 'oui' : 'non'}`);
+    // Sans départ ni destination (signalement depuis l'accueil), on ne parle pas d'un trajet
+    const hasTrip = Boolean(origin || destination);
+    const lines = [hasTrip ? 'Problème sur un trajet OùQAC' : 'Problème signalé sur OùQAC', `Version : ${version || 'inconnue'}`];
+    if (hasTrip) {
+        lines.push(`Départ : ${origin || 'non choisi'}`);
+        lines.push(`Destination : ${destination || 'non choisie'}`);
+        lines.push(`Option sans escalier : ${noStairs ? 'oui' : 'non'}`);
+    }
     if (Number.isInteger(stepIndex) && stepCount) lines.push(`Étape : ${stepIndex + 1} sur ${stepCount}${stepTitle ? ` (${stepTitle})` : ''}`);
     if (floor !== undefined && floor !== null && floor !== '') lines.push(`Niveau affiché : ${floor}`);
     lines.push('', 'Ce qui ne marche pas :', '');

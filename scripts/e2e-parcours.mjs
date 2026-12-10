@@ -113,6 +113,13 @@ async function scenario(chrome, base, name, { width, height, mobile }) {
 
     check('accueil affiché', await run(`return await until(() => screen() === 'home')`));
     check('accueil sans débordement', JSON.stringify(await run(`return overflowing()`)) === '[]', JSON.stringify(await run(`return overflowing()`)));
+    if (!mobile) {
+        const restHeight = await run(`await wait(300); return Math.round(document.getElementById('sheet').getBoundingClientRect().height)`);
+        check('PC : au repos, le panneau d\'accueil se limite à la recherche', restHeight < 220, `${restHeight} px`);
+        const openHeight = await run(`document.getElementById('search-input').focus(); await wait(400); return Math.round(document.getElementById('sheet').getBoundingClientRect().height)`);
+        check('PC : le panneau se déploie au clic dans le champ', openHeight > restHeight + 150, `${restHeight} puis ${openHeight} px`);
+        await run(`document.getElementById('search-input').blur(); return 1`);
+    }
 
     await run(`await type('search-input', 'V2-1460'); return 1`);
     check('la recherche trouve V2-1460', await run(`return await until(() => document.querySelector('#results button'))`));
@@ -154,6 +161,12 @@ async function scenario(chrome, base, name, { width, height, mobile }) {
     check('Continuer garde le guidage', await run(`return screen() === 'guide' && !document.getElementById('confirm-dialog').open`));
     await run(`document.getElementById('btn-stop-guide').click(); await wait(300); document.getElementById('confirm-ok').click(); return 1`);
     check('Arrêter ramène à l\'accueil', await run(`return await until(() => screen() === 'home')`));
+    check('après le trajet : plus d\'annonce « Étape x sur y »', await run(`await wait(300); return !/Étape \\d+ sur \\d+/.test(document.getElementById('sr-status').textContent)`));
+    check('après le trajet : « Signaler un problème » sans « sur ce trajet »', await run(`
+        document.getElementById('btn-help').click(); await wait(300);
+        const label = document.getElementById('report-label').textContent.trim();
+        document.getElementById('help-close').click(); await wait(300);
+        return label === 'Signaler un problème';`));
 }
 
 // Pavillon sans plan intérieur : cherché, ouvert, puis atteint par l'extérieur depuis une salle du Principal
@@ -177,6 +190,45 @@ async function pavilionScenario(chrome, base) {
     check('aperçu du pavillon sans erreur de calcul', await run(`return !document.getElementById('preview-error').offsetParent && document.getElementById('preview-steps').children.length > 2`));
 }
 
+// Petit écran (360 x 640) : le bouton fixe du pied ne doit pas recouvrir l'option « Sans escalier »
+async function smallScreenScenario(chrome, base) {
+    console.log('\nPetit écran (360x640)');
+    await chrome.size(360, 640, true);
+    await chrome.goto(`${base}/communaute/?nosw=1&depuis=P2-1&vers=P3-3`);
+    const run = code => chrome.run(PAGE_TOOLS + code);
+    check('aperçu P2-1 vers P3-3', await run(`return await until(() => screen() === 'preview')`));
+    check('l\'option « Sans escalier » reçoit bien le toucher (rien ne la recouvre)', await run(`
+        const box = document.getElementById('pref-no-stairs').closest('label');
+        box.scrollIntoView({ block: 'nearest' }); await wait(300);
+        const r = box.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return Boolean(hit && box.contains(hit));`));
+    if (process.env.E2E_DUMP) console.log(JSON.stringify(await run(`
+        const q = sel => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), Math.round(e.scrollHeight), Math.round(e.clientHeight)]; };
+        const sc = '.screen[data-screen="preview"]';
+        return { vh: innerHeight, sheet: q('#sheet'), head: q(sc + ' .screen-head'), scroll: q(sc + ' .screen-scroll'), foot: q(sc + ' .screen-foot'), pmr: q('#pref-no-stairs'), steps: q('#preview-steps') };`)));
+    check('toucher la case l\'active et garde l\'aperçu ouvert', await run(`
+        const box = document.getElementById('pref-no-stairs'); const r = box.closest('label').getBoundingClientRect();
+        document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).click(); await wait(600);
+        return screen() === 'preview' && document.getElementById('pref-no-stairs').checked;`));
+    check('aperçu sans débordement', JSON.stringify(await run(`return overflowing()`)) === '[]', JSON.stringify(await run(`return overflowing()`)));
+}
+
+// Lien direct vers un autre départ pendant un guidage : nouveau trajet, pas de reprise de l'ancienne étape
+async function linkScenario(chrome, base) {
+    console.log('\nLien direct pendant un guidage');
+    await chrome.size(390, 844, true);
+    const run = code => chrome.run(PAGE_TOOLS + code);
+    await chrome.goto(`${base}/communaute/?nosw=1&depuis=P2-2&vers=P4-4`);
+    await run(`await until(() => screen() === 'preview'); buttonByText(document, 'Démarrer le guidage').click(); await until(() => screen() === 'guide'); document.getElementById('btn-next').click(); await wait(300); document.getElementById('btn-next').click(); await wait(300); return 1`);
+    await chrome.goto(`${base}/communaute/?nosw=1&depuis=P2-2&vers=P4-4`);
+    check('même lien : le trajet reprend', await run(`return await until(() => screen() === 'guide')`));
+    await chrome.goto(`${base}/communaute/?nosw=1&depuis=P2-1&vers=P4-4`);
+    check('autre départ : l\'aperçu s\'ouvre', await run(`return await until(() => screen() === 'preview')`));
+    check('l\'aperçu affiche le nouveau départ', await run(`return document.getElementById('preview-from').textContent.trim() === 'P2-1'`));
+    check('le résumé annonce « Du niveau 2 au niveau 4 »', await run(`return document.getElementById('preview-stats').textContent.includes('Du niveau 2 au niveau 4')`));
+}
+
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}`;
 let chrome = null;
@@ -185,6 +237,8 @@ try {
     await scenario(chrome, base, 'Téléphone', { width: 390, height: 844, mobile: true });
     await scenario(chrome, base, 'PC', { width: 1280, height: 720, mobile: false });
     await pavilionScenario(chrome, base);
+    await smallScreenScenario(chrome, base);
+    await linkScenario(chrome, base);
     check('aucune erreur JavaScript', chrome.errors.length === 0, chrome.errors.join(' | '));
 } catch (error) {
     console.error(error.message);

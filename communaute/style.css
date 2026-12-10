@@ -1665,3 +1665,17 @@ html[data-compact] .seg-btn i { display: none; }
 
 /* Tronçon actif du tracé : fondu à l'apparition (voir drawRoute) */
 .route-seg-in { animation: ui-fade 0.35s ease both; }
+
+/* Option « Sans escalier » dans l'en-tête de l'aperçu : toujours visible, jamais sous le pied fixe */
+.screen-preview .screen-head > .toggle-row { padding: 0.2rem 0; min-height: 2.75rem; border-top: 1px solid var(--line); }
+
+/* Aperçu : la fiche à mi-hauteur ne descend pas sous le minimum qui loge l'en-tête (départ, arrivée, durée, option
+   « Sans escalier »), un peu de liste et le pied fixe ; sinon, sur un écran bas (360 x 640), le pied sortait de l'écran */
+.sheet.sheet-mid[data-screen="preview"] { height: min(max(calc(var(--vvh) * 0.56), 28rem), var(--sheet-max)); }
+
+/* Ordinateur : au repos, le panneau d'accueil se limite au champ de recherche (la carte garde la place) ; il se
+   déploie quand on clique dans le champ, ou dès qu'il contient une saisie donc des résultats */
+@media (min-width: 720px), (orientation: landscape) and (max-height: 520px) {
+    .sheet[data-screen="home"]:not(:focus-within):has(#search-input:placeholder-shown) { bottom: auto; }
+    .sheet[data-screen="home"]:not(:focus-within):has(#search-input:placeholder-shown) .screen-scroll { display: none; }
+}
