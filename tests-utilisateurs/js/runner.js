@@ -23,7 +23,7 @@
  * Le runner survit à un rafraîchissement : la session est persistée
  * dans localStorage à chaque étape.
  *
- * Un bouton flottant « T » (en haut à droite de l'écran) permet à
+ * Un bouton flottant « Consigne » (en haut à droite de l'écran) permet à
  * tout moment de rouvrir la modale de rappel de consigne, avec le
  * temps écoulé et un bouton « Passer la tâche ».
  */
@@ -39,7 +39,7 @@ const POLL_MS = 500;
 const WAIT_GRAPH_TIMEOUT_MS = 15_000;
 
 // État partagé entre runner et bouton de rappel (mis à jour à chaque
-// nouvelle tâche). Le bouton « T » ouvre une modale qui lit ces
+// nouvelle tâche). Le bouton « Consigne » ouvre une modale qui lit ces
 // valeurs pour afficher la bonne consigne et le temps écoulé.
 const current = {
     task: null,
@@ -228,7 +228,7 @@ async function runTask(task, state, pos, total, pilote) {
 }
 
 // ============================================================
-// Bouton flottant « T » et modale de rappel de consigne
+// Bouton flottant « Consigne » et modale de rappel de consigne
 // ============================================================
 
 function createTaskButton() {
@@ -240,7 +240,7 @@ function createTaskButton() {
 
     const letter = document.createElement('span');
     letter.className = 'tu-task-btn-letter';
-    letter.textContent = 'T';
+    letter.textContent = 'Consigne';
     btn.appendChild(letter);
 
     const badge = document.createElement('span');
@@ -405,7 +405,7 @@ function showNextTaskModal(nextTask, pos, total) {
         if (pos === 1) {
             const hint = document.createElement('p');
             hint.className = 'tu-next-hint';
-            hint.textContent = 'Le bouton T, en haut à droite de la carte, permet de relire la consigne à tout moment.';
+            hint.textContent = 'Le bouton « Consigne », en haut à droite de la carte, permet de relire ce texte à tout moment.';
             content.appendChild(hint);
         }
 

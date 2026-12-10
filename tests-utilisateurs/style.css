@@ -149,11 +149,13 @@ code {
 }
 
 /* ============================================================
- * Bouton flottant « T » (rappel de consigne)
+ * Bouton flottant « Consigne 1/8 » (rappel de consigne)
  * ============================================================
  *
  * Remplace le bandeau haut : la carte reste visible en entier, et
- * un clic sur le bouton rouvre la consigne dans une modale.
+ * un clic sur le bouton rouvre la consigne dans une modale. Il est
+ * écrit (et non une lettre seule) pour qu'on comprenne à quoi il sert,
+ * et placé dans la colonne des boutons ronds du PWA, sous l'en-tête.
  */
 
 .tu-task-btn {
@@ -162,9 +164,8 @@ code {
     top: calc(var(--safe-top, env(safe-area-inset-top, 0px)) + 4.35rem);
     right: calc(var(--safe-right, 0px) + 0.75rem);
     z-index: 10000;
-    width: 2.75rem;
     height: 2.75rem;
-    border-radius: 50%;
+    border-radius: 1.375rem;
     background: var(--tu-primary);
     color: #ffffff;
     border: none;
@@ -172,9 +173,10 @@ code {
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
     display: flex;
     align-items: center;
-    justify-content: center;
+    gap: 8px;
     font-family: inherit;
-    padding: 0;
+    padding: 0 6px 0 16px;
+    white-space: nowrap;
 }
 
 .tu-task-btn:hover,
@@ -188,19 +190,16 @@ code {
 }
 
 .tu-task-btn-letter {
-    font-size: 1.3rem;
+    font-size: 0.95rem;
     font-weight: 700;
     line-height: 1;
 }
 
 .tu-task-btn-badge {
-    position: absolute;
-    bottom: -3px;
-    right: -5px;
-    min-width: 22px;
-    height: 22px;
-    padding: 0 6px;
-    border-radius: 11px;
+    min-width: 2.1rem;
+    height: 2rem;
+    padding: 0 8px;
+    border-radius: 1rem;
     background: #1f2937;
     color: #ffffff;
     font-size: 0.72rem;
@@ -219,7 +218,7 @@ code {
 }
 
 /* ============================================================
- * Modale de rappel de consigne (déclenchée par le bouton « T »)
+ * Modale de rappel de consigne (déclenchée par le bouton « Consigne »)
  * ============================================================ */
 
 .tu-recall {
@@ -377,7 +376,7 @@ code {
     animation: tu-fade-in 240ms ease-in both;
 }
 
-/* Le bouton « T » apparaît en douceur au chargement */
+/* Le bouton « Consigne » apparaît en douceur au chargement */
 .tu-task-btn {
     animation: tu-pop-in 320ms cubic-bezier(0.2, 0.9, 0.25, 1) 120ms both;
 }

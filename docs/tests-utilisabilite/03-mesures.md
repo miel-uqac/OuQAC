@@ -31,7 +31,7 @@ précision, cf. cours).
 |---|---|
 | Temps de la tâche | Chronomètre du runner, du premier affichage du scénario au critère de réussite (ou au timeout) |
 | Nombre de clics / taps | Compteur du runner (listener `pointerdown` sur `document`). Seuls les appuis dans l'application comptent : le bouton T et les fenêtres du runner (consigne, résultat, SEQ) sont ignorés. C'est une information, pas une limite : seul le temps est borné par tâche. |
-| Relectures de la consigne | Nombre d'ouvertures du bouton T pendant la tâche (`recalls`). Beaucoup de relectures = consigne ou interface peu claire. |
+| Relectures de la consigne | Nombre d'ouvertures du bouton « Consigne » pendant la tâche (`recalls`). Beaucoup de relectures = consigne ou interface peu claire. |
 | Nature des erreurs | Trace de l'état de l'application toutes les 150 ms (`trace.js`) : changements de départ, d'arrivée et de lieu cherché, activations du mode PMR, changements de niveau, itinéraires calculés puis fermés. Un décompte élevé signale des tâtonnements. L'échantillonnage peut fusionner deux changements très rapprochés : à rapporter comme un ordre de grandeur. Pour le repli modéré, observation manuelle. |
 
 Pour les temps, on calcule la **médiane** sur les tâches **réussies**
