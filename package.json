@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "e2e": "node scripts/e2e-parcours.mjs",
     "plans:couleur": "node scripts/colorier-plans.mjs",
+    "analyse": "node scripts/analyser-resultats.mjs",
     "precache": "node scripts/gen-precache.mjs",
     "precache:check": "node scripts/gen-precache.mjs --check"
   },

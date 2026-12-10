@@ -16,3 +16,6 @@ coverage/
 # Secrets
 .env
 .env.*
+
+# Résultats bruts du test d utilisabilité (export Formspree) : jamais versionnés
+docs/tests-utilisabilite/resultats/
