@@ -118,11 +118,49 @@ test('isSearchable accepte les salles, les toilettes et les lieux courants', () 
     assert.equal(isSearchable(node('Entrée Est', { type: 'couloir', featured: true })), true);
 });
 
-test('isSearchable refuse les couloirs, escaliers et ascenseurs ordinaires', () => {
-    for (const type of ['couloir', 'escalier', 'ascenseur']) {
-        assert.equal(isSearchable(node('X', { type })), false, type);
-    }
+test('isSearchable accepte les ascenseurs, escaliers, sorties et passerelles (W4)', () => {
+    assert.equal(isSearchable(node('P1-Ascenseur', { type: 'ascenseur' })), true);
+    assert.equal(isSearchable(node('P1-Escalier-2', { type: 'escalier' })), true);
+    assert.equal(isSearchable(node('P1-Sortie-1', { type: 'couloir' })), true);
+    assert.equal(isSearchable(node('V1-Rue-1', { type: 'couloir' })), true);
+    assert.equal(isSearchable(node('P2-Passerelle-PSS', { type: 'couloir' })), true);
+});
+
+test('isSearchable refuse les couloirs ordinaires', () => {
+    assert.equal(isSearchable(node('P2-C1', { type: 'couloir' })), false);
+    assert.equal(isSearchable(node('', { type: 'couloir' })), false);
     assert.equal(isSearchable(null), false);
+});
+
+test('la recherche trouve un type de lieu par son mot courant, même absent du nom (W4)', () => {
+    const nodes = [
+        node('P1-4000'),
+        node('P1-WC-H', { type: 'wc' }),
+        node('P1-Ascenseur', { type: 'ascenseur' }),
+        node('P2-Escalier-1', { type: 'escalier', floor: '2' }),
+        node('V1-Rue-1', { type: 'couloir' }),
+        node('P2-C1', { type: 'couloir' })
+    ];
+    const names = query => searchPlaces(nodes, query, isSearchable).map(n => n.name);
+    assert.deepEqual(names('toilettes'), ['P1-WC-H']);
+    assert.deepEqual(names('élévateur'), ['P1-Ascenseur']);
+    assert.deepEqual(names('escaliers'), ['P2-Escalier-1']);
+    assert.deepEqual(names('marches'), ['P2-Escalier-1']);
+    assert.deepEqual(names('sortie'), ['V1-Rue-1']);
+    assert.deepEqual(names('porte'), ['V1-Rue-1']);
+    // Un mot de type ne fait pas remonter de salle ni de couloir
+    assert.deepEqual(names('ascenseur'), ['P1-Ascenseur']);
+});
+
+test('la recherche tolère une faute sur un mot de type (escalir, asenceur)', () => {
+    const nodes = [node('P1-Ascenseur', { type: 'ascenseur' }), node('P1-Escalier-2', { type: 'escalier' })];
+    assert.deepEqual(searchPlaces(nodes, 'asenceur', isSearchable).map(n => n.name), ['P1-Ascenseur']);
+    assert.deepEqual(searchPlaces(nodes, 'escalir', isSearchable).map(n => n.name), ['P1-Escalier-2']);
+});
+
+test('taper « salle » ne fait pas remonter les toilettes', () => {
+    const nodes = [node('P1-4000'), node('P1-WC', { type: 'wc' })];
+    assert.equal(matchesSearch(nodes[1], 'salle'), false);
 });
 
 // ==========================================
