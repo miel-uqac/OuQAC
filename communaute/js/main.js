@@ -232,8 +232,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // Ma position : recentrage seulement, jamais une source de guidage (position approximative, rien n'est envoyé)
     let locateLayer = null;
     let locateTimer = 0;
-    // `auto` : demande faite à l'ouverture (silencieuse en cas d'échec, recentre seulement l'accueil vide).
-    // Elle ne déclenche JAMAIS la fenêtre d'autorisation du navigateur : sans autorisation déjà accordée, on ne
+    // `auto` : demande faite à l'ouverture (silencieuse en cas d'échec). Elle retient la position (pour
+    // « le plus proche ») et dessine le point, mais ne déplace JAMAIS la carte : seul le bouton « Ma position »
+    // recentre. Elle ne déclenche JAMAIS la fenêtre d'autorisation du navigateur : sans autorisation déjà accordée, on ne
     // demande rien (c'était réclamé à chaque ouverture). L'autorisation se donne en touchant "Ma position", ou
     // par un raccourci "le plus proche" (`ask`), où la position est justement ce que la personne attend.
     async function geolocationState() {
@@ -269,8 +270,8 @@ document.addEventListener('DOMContentLoaded', () => {
             ]).addTo(map);
             clearTimeout(locateTimer);
             locateTimer = setTimeout(() => { if (locateLayer) { map.removeLayer(locateLayer); locateLayer = null; } }, 60000);
-            // À l'ouverture, on ne déplace la carte que si l'utilisateur n'a rien commencé (accueil, recherche vide)
-            if (auto && (state.screen !== 'home' || searchInput.value.trim() !== '')) {
+            // À l'ouverture, la carte ne bouge pas : seul un appui sur « Ma position » recentre
+            if (auto) {
                 if (then) then();
                 return;
             }
