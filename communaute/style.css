@@ -8,7 +8,7 @@
 
 :root {
     /* Identité OuQAC : vert UQAC + accents chauds pour l'action */
-    --accent: #6b8915;
+    --accent: #5f7a12; /* 4,9:1 avec le texte blanc (WCAG AA) ; l'ancien #6b8915 n'atteignait que 4:1 */
     --accent-dark: #556f10;
     --accent-ink: #ffffff;
     --accent-soft: #eef4d8;
@@ -138,8 +138,22 @@ h1, h2, h3, h4, p { margin: 0; }
 }
 .room-label-icon:hover .room-label,
 .room-label-icon:active .room-label { background: var(--accent-soft); }
-.room-label-icon:focus { outline: none; }
-.room-label-icon:focus-visible .room-label { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Lien d'évitement : premier arrêt de la touche Tab, visible seulement quand il a le focus */
+.skip-link {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 5000;
+    padding: 10px 14px;
+    background: #ffffff;
+    color: var(--ink);
+    border-radius: 10px;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; }
 
 
 /* Repères du trajet : forme + pictogramme, pas seulement la couleur */
@@ -277,7 +291,8 @@ h1, h2, h3, h4, p { margin: 0; }
     font-size: 0.95rem;
     color: var(--ink);
 }
-.menu-item:hover, .menu-item:focus-visible { background: var(--paper-2); outline: none; }
+.menu-item:hover { background: var(--paper-2); }
+.menu-item:focus-visible { background: var(--paper-2); outline: 3px solid #1b5fd1; outline-offset: -3px; }
 .menu-item.is-active { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }
 .menu-badge {
     font-size: 0.7rem;
@@ -573,7 +588,7 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
 }
 
 .result-item:hover,
-.result-item:focus-visible { background: var(--paper-2); outline: none; }
+.result-item:focus-visible { background: var(--paper-2); outline: 3px solid #1b5fd1; outline-offset: -3px; }
 
 .result-item:active { background: var(--paper-3); }
 
@@ -720,7 +735,7 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
 }
 
 .btn-primary:hover:not(:disabled),
-.btn-primary:focus-visible { background: var(--accent-dark); outline: none; }
+.btn-primary:focus-visible { background: var(--accent-dark); outline: 3px solid #1b5fd1; outline-offset: 2px; }
 
 .btn-success {
     background: var(--success);
@@ -733,7 +748,7 @@ html[data-compact] .sheet { --sheet-max: calc(var(--vvh) - var(--safe-top) - 0.2
 }
 
 .btn-ghost:hover,
-.btn-ghost:focus-visible { background: var(--paper-3); outline: none; }
+.btn-ghost:focus-visible { background: var(--paper-3); outline: 3px solid #1b5fd1; outline-offset: 2px; }
 
 .btn-contextual {
     background: #fff3e2;

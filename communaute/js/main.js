@@ -73,6 +73,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     loadAndBoot();
 
+    // Lien d'évitement : à l'accueil on va au champ de recherche, ailleurs au titre de la fiche ouverte.
+    // Pas de navigation vers l'ancre : un changement d'adresse déclencherait l'historique de l'appli (popstate).
+    document.getElementById('skip-to-search').addEventListener('click', event => {
+        event.preventDefault();
+        if (state.screen === 'home') document.getElementById('search-input').focus();
+        else UI.focusScreenTitle(state.screen);
+    });
+
     // ----------------------------------------------------------------
     // CADRAGE (toujours après la hauteur définitive de la fiche)
     // ----------------------------------------------------------------

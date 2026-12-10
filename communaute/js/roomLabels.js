@@ -10,8 +10,8 @@
  *   plan devient illisible) et seulement dans la zone visible.
  * - Toucher une étiquette fait la même chose que toucher la salle sur le
  *   plan (main.js décide : ouvrir la fiche ou choisir comme départ).
- * - Ce sont de vrais boutons pour le clavier (Tab, Entrée) et les lecteurs
- *   d'écran : « Salle P1-4000 ».
+ * - Au clavier et au lecteur d'écran, les salles s'atteignent par la
+ *   recherche : les numéros restent hors de l'ordre de tabulation.
  **/
 
 import { map } from './map.js';
@@ -80,16 +80,15 @@ export function refreshRoomLabels() {
         const latlng = displayLatLng(node);
         if (!visible.contains(latlng)) return;
         const label = `Salle ${data.name}`;
+        // Hors de l'ordre de tabulation et masqués aux lecteurs d'écran : des dizaines de numéros passeraient avant
+        // la recherche. Au clavier, la recherche (numéro de salle) donne accès aux mêmes salles.
         const marker = L.marker(latlng, {
-            icon: labelIcon(data), pane: 'ouqacRoomLabels', keyboard: true, title: label, alt: label, riseOnHover: true
+            icon: labelIcon(data), pane: 'ouqacRoomLabels', keyboard: false, title: label, riseOnHover: true
         });
-        // Marqueur interactif : Leaflet ne transmet pas ce clic au plan en dessous. Entrée au clavier déclenche aussi « click ».
+        // Marqueur interactif : Leaflet ne transmet pas ce clic au plan en dessous
         marker.on('click', () => onSelect(node));
         marker.addTo(labelsGroup);
         const el = marker.getElement();
-        if (el) {
-            el.setAttribute('role', 'button');
-            el.setAttribute('aria-label', label);
-        }
+        if (el) el.setAttribute('aria-hidden', 'true');
     });
 }
