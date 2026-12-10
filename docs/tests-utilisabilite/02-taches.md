@@ -5,10 +5,11 @@
 > d'installation obligatoire du PWA (téléphones) est sauté par le test : il ne fait
 > pas partie des tâches.
 
-Cinq tâches, formulées en scénarios (contexte + objectif), sans jamais
+Huit tâches, formulées en scénarios (contexte + objectif), sans jamais
 indiquer où cliquer. L'ordre est randomisé entre participants pour éviter
-l'effet d'apprentissage sur la première tâche. Durée visée : environ 5
-minutes au total.
+l'effet d'apprentissage sur la première tâche. Durée visée : environ 10
+minutes au total (le compteur de l'accueil se calcule à partir de la liste de
+tâches, voir `tasks.js`).
 
 Les critères de réussite sont évalués en observant l'objet `state` du module
 `communaute/js/state.js`. Aucune modification du code métier n'est
@@ -167,6 +168,79 @@ une vraie différence après son choix.
 
 Timeout : **90 secondes**. Pondération : 40 s visée.
 
+## T6. Trouver des toilettes (facile)
+
+### Scénario affiché au participant
+
+> Vous avez besoin d'aller aux toilettes. Trouvez des toilettes sur le plan.
+
+### Critère de réussite (automatique)
+
+```
+state.targetNode?.userData?.type === "wc"
+```
+
+Toute fiche de toilettes ouverte compte. Le PWA propose « Toilettes les plus
+proches » dans la recherche (avec « Ascenseur » et « Sortie »). La tâche mesure
+si ce raccourci est découvert : voir `task_T6_trace_*` et le temps pour savoir
+si la personne a tapé un mot ou ouvert le raccourci. Timeout : **60 secondes**.
+
+## T7. Suivre le guidage jusqu'à l'arrivée (moyen, scénario déjà commencé)
+
+### Scénario affiché au participant
+
+> L'itinéraire de **P2-1** vers **P3-3** est déjà affiché. Lancez le guidage et
+> suivez-le étape par étape jusqu'à votre arrivée.
+
+### Critère de réussite (automatique)
+
+```
+state.screen === "arrived"
+&& state.startNode?.name === "P2-1"
+&& state.endNode?.name === "P3-3"
+```
+
+Scénario déjà commencé : la page s'ouvre sur l'aperçu du trajet (voir plus bas).
+La tâche mesure la partie « guidage » du PWA (étapes, bouton « Je suis
+arrivé(e) »), sans refaire la construction de l'itinéraire déjà mesurée par T1.
+Timeout : **150 secondes** (le trajet compte 7 à 8 étapes).
+
+## T8. Se repérer pendant un guidage (moyen, scénario déjà commencé)
+
+### Scénario affiché au participant
+
+> Vous suivez le guidage vers **P3-3**, mais vous ne reconnaissez plus les lieux
+> autour de vous. Utilisez l'application pour vous repérer.
+
+### Critère de réussite (automatique)
+
+```
+state.screen === "lost"
+```
+
+Scénario déjà commencé : la page s'ouvre en plein guidage, à l'étape 2 sur 8.
+Le bouton « Je me suis perdu » ouvre l'écran du dernier repère confirmé. Il est
+visible sous la carte d'étape : la tâche mesure donc si son libellé est compris
+dans cette situation. Timeout : **60 secondes**.
+
+## Scénarios « déjà commencés »
+
+Certaines situations (guidage en cours) sont longues à atteindre et ne sont pas
+ce qu'on veut mesurer. Une tâche peut donc déclarer `setup: { from, to, screen,
+stepIndex }` dans `tasks.js`. Avant la tâche, le runner :
+
+1. vide la mémoire du PWA (trajet, lieux récents, préférences) ;
+2. écrit le trajet au format de reprise du PWA (clé `ouqac.session.v1`) et marque
+   l'onglet comme déjà ouvert (`ouqac.tab`), ce qui fait reprendre le trajet
+   automatiquement (`flow.js`, `shouldAutoResume`) ;
+3. recharge la page une fois : elle s'ouvre sur l'aperçu (`screen: 'preview'`) ou
+   en guidage (`screen: 'guide'`, à l'étape `stepIndex`).
+
+Quand la tâche précédente est terminée, le scénario suivant est préparé dans le
+même rechargement. Limite : le scénario dépend du format de reprise du PWA
+(`persistence.js`, version 1) ; `tests/tasks-utilisateurs.test.js` vérifie les
+salles utilisées, pas ce format.
+
 ## Entre chaque tâche
 
 - Message neutre : « Merci. Tâche suivante. »
@@ -185,5 +259,5 @@ besoin.
 
 - [ ] Les noms `P2-1`, `P3-3`, `P2-2`, `P4-4`, `V2-1450` existent dans
       `graph/graph.json` (vérifié le 2026-12-07, trajets existants y compris en PMR).
-- [ ] Les cinq tâches sont réalisables à la souris et au tactile.
+- [ ] Les huit tâches sont réalisables à la souris et au tactile.
 - [ ] Un test pilote a été réalisé avec un coéquipier (cf. [05-script-accueil.md](05-script-accueil.md)).

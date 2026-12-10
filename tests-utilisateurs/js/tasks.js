@@ -6,7 +6,7 @@
  * ====================================================================
  *
  * Chaque tâche expose :
- * - id         : identifiant court (T1 à T5)
+ * - id         : identifiant court (T1 à T8)
  * - title      : libellé court pour le bandeau de progression
  * - scenario   : consigne affichée au participant, sans mode d'emploi
  * - timeoutMs  : limite de temps avant abandon automatique
@@ -14,6 +14,12 @@
  *                `state` de l'application. Retourne true quand la tâche
  *                est accomplie. Les critères sont documentés dans
  *                docs/tests-utilisabilite/02-taches.md.
+ * - setup      : (facultatif) scénario « déjà commencé ». { from, to, screen,
+ *                stepIndex } : avant la tâche, le runner enregistre ce trajet
+ *                comme le fait le PWA (reprise) et recharge la page, qui
+ *                s'ouvre alors directement sur l'aperçu (screen: 'preview')
+ *                ou en plein guidage (screen: 'guide'). from et to sont des
+ *                noms de salles du graphe.
  *
  * Aucune tâche n'indique où cliquer. Les critères s'appuient sur l'état
  * final observable, pas sur la séquence d'actions.
@@ -79,7 +85,49 @@ const definitions = [
             nodeName(s.endNode) === 'V2-1450' &&
             (s.activeRouteNodes?.length ?? 0) > 0,
     },
+    {
+        id: 'T6',
+        title: 'Trouver des toilettes',
+        scenario: "Vous avez besoin d'aller aux toilettes. Trouvez des toilettes sur le plan.",
+        timeoutMs: 60_000,
+        // Le PWA propose « Toilettes les plus proches » dans la recherche : la tâche mesure
+        // si ce raccourci est découvert. Toute fiche de toilettes ouverte compte (type 'wc').
+        check: (s) => s.targetNode?.userData?.type === 'wc',
+    },
+    {
+        id: 'T7',
+        title: 'Suivre le guidage jusqu\'à l\'arrivée',
+        scenario: "L'itinéraire de P2-1 vers P3-3 est déjà affiché. Lancez le guidage et suivez-le étape par étape jusqu'à votre arrivée.",
+        timeoutMs: 150_000,
+        // Scénario déjà commencé : la page s'ouvre sur l'aperçu du trajet (voir `setup`).
+        setup: { from: 'P2-1', to: 'P3-3', screen: 'preview' },
+        check: (s) =>
+            s.screen === 'arrived' &&
+            nodeName(s.startNode) === 'P2-1' &&
+            nodeName(s.endNode) === 'P3-3',
+    },
+    {
+        id: 'T8',
+        title: 'Se repérer pendant un guidage',
+        scenario: "Vous suivez le guidage vers P3-3, mais vous ne reconnaissez plus les lieux autour de vous. Utilisez l'application pour vous repérer.",
+        timeoutMs: 60_000,
+        // Scénario déjà commencé : la page s'ouvre en plein guidage, à la deuxième étape.
+        // Le bouton « Je me suis perdu » ouvre l'écran 'lost' (dernier repère confirmé).
+        setup: { from: 'P2-1', to: 'P3-3', screen: 'guide', stepIndex: 1 },
+        check: (s) => s.screen === 'lost',
+    },
 ];
 
 // Seules les tâches actives sont proposées aux participants (enabled: false pour en suspendre une)
 export const tasks = definitions.filter((t) => t.enabled !== false);
+
+// Textes d'accueil et de fin : le nombre de tâches vient de la liste ci-dessus, pour
+// ne rien réécrire quand on en ajoute ou qu'on en suspend une.
+const COUNT_WORDS = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze'];
+export function taskCountWord() {
+    return COUNT_WORDS[tasks.length] ?? String(tasks.length);
+}
+// Environ 75 secondes par tâche, arrondi aux 5 minutes (au moins 5)
+export function taskMinutes() {
+    return Math.max(5, Math.round((tasks.length * 1.25) / 5) * 5);
+}

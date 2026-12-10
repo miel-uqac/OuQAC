@@ -27,7 +27,7 @@
         <section class="tu-card">
             <h2>Ce qui se passe</h2>
             <ul>
-                <li>Cinq tâches courtes, environ cinq minutes au total.</li>
+                <li><span id="tu-count">Quelques</span> tâches courtes, environ <span id="tu-minutes">cinq</span> minutes au total.</li>
                 <li>Après chaque tâche, une petite question (facile ou difficile).</li>
                 <li>À la fin, un court questionnaire de 10 questions et quelques questions ouvertes.</li>
             </ul>
@@ -64,6 +64,12 @@
 
     <script type="module">
         import { createSession, newSessionId, clear, clearAppMemory } from './js/collecteur.js';
+        import { taskCountWord, taskMinutes } from './js/tasks.js';
+
+        // Le nombre de tâches vient de tasks.js
+        const countWord = taskCountWord();
+        document.getElementById('tu-count').textContent = countWord.charAt(0).toUpperCase() + countWord.slice(1);
+        document.getElementById('tu-minutes').textContent = String(taskMinutes());
 
         // On remet à zéro toute session précédente (une seule session par navigateur)
         clear();

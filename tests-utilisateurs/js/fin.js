@@ -15,10 +15,13 @@
 
 import { SUS_STATEMENTS, SUS_SCALE_LABELS, calculateSusScore, susInterpretation } from './sus.js';
 import { load, downloadJson, clear } from './collecteur.js';
+import { taskCountWord } from './tasks.js';
 
 const FORMSPREE_ENDPOINT = 'https://formspree.io/f/manrkadb';
 
 const session = load();
+
+document.getElementById('tu-count').textContent = taskCountWord();
 
 const elSessionId = document.getElementById('sessionId');
 const elForm = document.getElementById('form-final');

@@ -31,7 +31,7 @@
 import { tasks as ALL_TASKS } from './tasks.js';
 import { Chrono } from './chrono.js';
 import { askSeq } from './seq.js';
-import { load, save, clearAppMemory } from './collecteur.js';
+import { load, save, clearAppMemory, presetTrip } from './collecteur.js';
 import { closeModal, fadeOutPage } from './modal.js';
 import { Trace } from './trace.js';
 
@@ -93,6 +93,20 @@ export async function startRunner() {
         // bas : rechargement après la tâche précédente), donc dans l'état
         // de première connexion. La consigne s'affiche dans une modale
         // bloquante pour qu'on ne confonde pas avec la tâche d'avant.
+        // Scénario « déjà commencé » : la page doit s'ouvrir directement sur le
+        // trajet voulu. Le PWA ne lit ce trajet qu'au chargement : on l'enregistre
+        // puis on recharge une fois (session.preparedTask évite la boucle).
+        if (task.setup && session.preparedTask !== task.id) {
+            if (prepareScenario(task, state)) {
+                session.preparedTask = task.id;
+                save(session);
+                await fadeOutPage();
+                location.reload();
+                return;
+            }
+            console.error('[tests-utilisateurs] scénario impossible à préparer pour', task.id);
+        }
+
         updateTaskButton(taskButton, i + 1, session.tasksOrder.length);
         await showNextTaskModal(task, i + 1, session.tasksOrder.length);
 
@@ -108,7 +122,16 @@ export async function startRunner() {
         const remaining = session.tasksOrder.some((tid) => !session.tasks.find((t) => t.id === tid));
         if (remaining) {
             await fadeOutPage();
-            clearAppMemory();
+            // Si la tâche suivante a un scénario « déjà commencé », on le prépare ici
+            // (sinon une page propre) : un seul rechargement au lieu de deux.
+            const nextId = session.tasksOrder.find((tid) => !session.tasks.find((t) => t.id === tid));
+            const nextTask = ALL_TASKS.find((t) => t.id === nextId);
+            if (nextTask?.setup && prepareScenario(nextTask, state)) {
+                session.preparedTask = nextTask.id;
+                save(session);
+            } else {
+                clearAppMemory();
+            }
             location.reload();
             return;
         }
@@ -120,6 +143,27 @@ export async function startRunner() {
     taskButton.remove();
     await fadeOutPage();
     location.href = '../tests-utilisateurs/fin.html';
+}
+
+// ============================================================
+// Scénarios « déjà commencés »
+// ============================================================
+
+// Retrouve les identifiants de graphe des deux salles par leur nom et écrit le trajet
+// de reprise. Retourne false si une salle manque (le test continue alors sans scénario).
+function prepareScenario(task, state) {
+    const idOf = (name) => state.nodes.find((n) => n.userData?.name === name)?.userData?.id;
+    const originId = idOf(task.setup.from);
+    const destinationId = idOf(task.setup.to);
+    if (!originId || !destinationId) return false;
+    clearAppMemory();
+    presetTrip({
+        originId,
+        destinationId,
+        screen: task.setup.screen,
+        stepIndex: task.setup.stepIndex ?? 0,
+    });
+    return true;
 }
 
 // ============================================================

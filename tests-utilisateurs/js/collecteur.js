@@ -90,3 +90,21 @@ export function newSessionId() {
     const seg = () => Array.from({ length: 4 }, pick).join('');
     return `${seg()}-${seg()}`;
 }
+
+// Scénario « déjà commencé » : écrit le trajet au format de reprise du PWA
+// (communaute/js/persistence.js, clé 'ouqac.session.v1', version 1) puis marque
+// l'onglet comme déjà ouvert, ce qui fait reprendre le trajet automatiquement au
+// prochain chargement (flow.js : shouldAutoResume). À appeler APRÈS clearAppMemory.
+export function presetTrip({ originId, destinationId, screen = 'guide', stepIndex = 0, noStairs = false }) {
+    localStorage.setItem('ouqac.session.v1', JSON.stringify({
+        version: 1,
+        destinationId,
+        finalId: null,
+        originId,
+        noStairs,
+        screen,
+        stepIndex,
+        updatedAt: Date.now(),
+    }));
+    sessionStorage.setItem('ouqac.tab', '1');
+}
