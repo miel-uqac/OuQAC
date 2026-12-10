@@ -28,7 +28,7 @@
  * temps écoulé et un bouton « Passer la tâche ».
  */
 
-import { tasks as ALL_TASKS } from './tasks.js';
+import { tasks as ALL_TASKS, drawTasks } from './tasks.js';
 import { Chrono } from './chrono.js';
 import { askSeq } from './seq.js';
 import { load, save, clearAppMemory, presetTrip } from './collecteur.js';
@@ -69,7 +69,7 @@ export async function startRunner() {
     }
 
     if (!Array.isArray(session.tasksOrder) || session.tasksOrder.length === 0) {
-        session.tasksOrder = shuffle(ALL_TASKS.map((t) => t.id));
+        session.tasksOrder = drawTasks();
         save(session);
     }
 
@@ -162,6 +162,7 @@ function prepareScenario(task, state) {
         destinationId,
         screen: task.setup.screen,
         stepIndex: task.setup.stepIndex ?? 0,
+        autoResume: task.setup.autoResume !== false,
     });
     return true;
 }
@@ -452,11 +453,3 @@ function formatTime(ms) {
     return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function shuffle(arr) {
-    const a = arr.slice();
-    for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [a[i], a[j]] = [a[j], a[i]];
-    }
-    return a;
-}

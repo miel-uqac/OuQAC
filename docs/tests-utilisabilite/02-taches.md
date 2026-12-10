@@ -5,12 +5,16 @@
 > d'installation obligatoire du PWA (téléphones) est sauté par le test : il ne fait
 > pas partie des tâches.
 
-Huit tâches, formulées en scénarios (contexte + objectif), sans jamais
-indiquer où cliquer. L'ordre est randomisé entre participants pour éviter
-l'effet d'apprentissage sur la première tâche. Durée visée : environ 12
-minutes au total, questionnaire final compris (estimation à confirmer par le
-pilote ; le compteur de l'accueil se calcule à partir de la liste de
-tâches, voir `tasks.js`).
+Une base de 24 tâches (T1 à T24), formulées en scénarios (contexte + objectif),
+sans jamais indiquer où cliquer. Chaque participant n'en fait que **cinq**,
+tirées au sort : une par catégorie, dans un ordre aléatoire (voir « Base de
+tâches et tirage » plus bas). Durée visée : environ 8 minutes au total,
+questionnaire final compris (estimation à confirmer par le pilote ; l'accueil
+la calcule dans `tasks.js`).
+
+Les sections T1 à T8 ci-dessous détaillent les premières tâches ; T9 à T24 sont
+résumées dans le tableau de la section « Base de tâches et tirage », leurs
+critères étant écrits dans `tasks.js` et vérifiés par `tests/tasks-utilisateurs.test.js`.
 
 Les critères de réussite sont évalués en observant l'objet `state` du module
 `communaute/js/state.js`. Aucune modification du code métier n'est
@@ -224,11 +228,31 @@ Le bouton « Je me suis perdu » ouvre l'écran du dernier repère confirmé. Il
 visible sous la carte d'étape : la tâche mesure donc si son libellé est compris
 dans cette situation. Timeout : **60 secondes**.
 
+## Base de tâches et tirage
+
+| Catégorie | Tâches (critère évalué) |
+|---|---|
+| Recherche | T3 (fiche de V2-1450), T6 (toilettes), T9 (ascenseur le plus proche), T10 (sortie la plus proche), T11 (fiche de V1-1260) |
+| Plan | T4 (niveau 4), T12 (pavillon Sciences Santé), T13 (Sciences Santé niveau 1), T14 (fiche de V2-1450 ouverte), T15 (Sciences Santé niveau 2) |
+| Itinéraire | T1 (P2-1 vers P3-3), T5 (extérieur), T20 (changer le départ, déjà commencé), T21 (ajouter un arrêt P4-4, déjà commencé), T22 (P4-1 vers P2-3) |
+| Accessibilité | T2 (fauteuil), T16 (texte agrandi), T17 (thème sombre), T18 (contraste élevé), T19 (P3-1 vers P4-2 sans escalier) |
+| Guidage | T7 (jusqu'à l'arrivée), T8 (je me suis perdu), T23 (arrêter le guidage), T24 (reprendre un trajet interrompu, sans reprise automatique) |
+
+`drawTasks()` (dans `tasks.js`) tire une tâche par catégorie. Avec N participants,
+chaque tâche est vue environ N/5 fois par ses 4 ou 5 concurrentes : à 15 participants,
+2 à 4 observations par tâche. **Ne pas calculer de pourcentage par tâche** : rapporter
+« x réussites sur n » et analyser surtout par catégorie. Les réglages d'affichage
+(T16 à T18) se lisent sur l'élément `<html>` (`data-text`, `data-theme`,
+`data-contrast`), pas dans `state`.
+
+Écarté : une tâche « pavillon Alphonse-Desjardins » (le sélecteur y revient seul au
+Pavillon Principal après environ une seconde sur ce poste de test ; défaut du PWA signalé).
+
 ## Scénarios « déjà commencés »
 
 Certaines situations (guidage en cours) sont longues à atteindre et ne sont pas
 ce qu'on veut mesurer. Une tâche peut donc déclarer `setup: { from, to, screen,
-stepIndex }` dans `tasks.js`. Avant la tâche, le runner :
+stepIndex, autoResume }` dans `tasks.js` (`autoResume: false` retire le marqueur d'onglet : le PWA propose alors « Reprendre » au lieu de reprendre seul, voir T24). Avant la tâche, le runner :
 
 1. vide la mémoire du PWA (trajet, lieux récents, préférences) ;
 2. écrit le trajet au format de reprise du PWA (clé `ouqac.session.v1`) et marque
@@ -265,5 +289,5 @@ besoin.
 
 - [ ] Les noms `P2-1`, `P3-3`, `P2-2`, `P4-4`, `V2-1450` existent dans
       `graph/graph.json` (vérifié le 2026-12-07, trajets existants y compris en PMR).
-- [ ] Les huit tâches sont réalisables à la souris et au tactile.
+- [ ] Les 24 tâches sont réalisables à la souris et au tactile.
 - [ ] Un test pilote a été réalisé avec un coéquipier (cf. [05-script-accueil.md](05-script-accueil.md)).

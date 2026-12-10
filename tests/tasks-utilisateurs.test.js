@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { tasks, taskCountWord, taskMinutes } from '../tests-utilisateurs/js/tasks.js';
+import { tasks, taskCountWord, taskMinutes, drawTasks, CATEGORIES } from '../tests-utilisateurs/js/tasks.js';
 
 const graph = JSON.parse(readFileSync(new URL('../graph/graph.json', import.meta.url), 'utf8'));
 const roomNames = new Set(graph.nodes.map((n) => n.name));
@@ -44,7 +44,14 @@ test('aucun critère n\'est déjà rempli sur l\'état de première connexion', 
         currentFloor: '0', screen: 'home', startNode: null, endNode: null, targetNode: null,
         activeRouteNodes: [], routePrefPmr: false, routePrefEnvironment: 'indoor',
     };
-    for (const t of tasks) assert.equal(t.check(initial), false, `${t.id} réussie sans rien faire`);
+    // Scénario « déjà commencé » : la page s'ouvre sur l'écran du setup, avec le trajet chargé
+    const named = (name) => node(name);
+    for (const t of tasks) {
+        const state = t.setup
+            ? { ...initial, screen: t.setup.autoResume === false ? 'home' : t.setup.screen, stepIndex: t.setup.autoResume === false ? 0 : (t.setup.stepIndex ?? 0), startNode: named(t.setup.from), endNode: named(t.setup.to), activeRouteNodes: ['a'] }
+            : initial;
+        assert.equal(t.check(state), false, `${t.id} réussie sans rien faire`);
+    }
 });
 
 test('T1 : itinéraire P2-1 vers P3-3', () => {
@@ -94,7 +101,45 @@ test('T8 : écran « Je me suis perdu » ouvert', () => {
     assert.equal(byId('T8').check({ screen: 'guide' }), false);
 });
 
-test('les textes d\'accueil suivent le nombre de tâches', () => {
-    assert.equal(taskCountWord(), 'huit');
-    assert.equal(taskMinutes(), 12); // 8 x 75 s + 2 min de questionnaire
+test('les textes d\'accueil annoncent le nombre de tâches tirées', () => {
+    // Un participant fait une tâche par catégorie : 5 x 75 s + 2 min de questionnaire
+    assert.equal(taskCountWord(), 'cinq');
+    assert.equal(taskMinutes(), 8);
+});
+
+test('le tirage donne une tâche par catégorie, sans doublon, quel que soit le hasard', () => {
+    let seed = 1;
+    const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 200; i++) {
+        const ids = drawTasks(random);
+        assert.equal(ids.length, CATEGORIES.length);
+        assert.deepEqual(ids.map((id) => byId(id).category).sort(), [...CATEGORIES].sort());
+    }
+    for (const cat of CATEGORIES) {
+        assert.ok(tasks.filter((t) => t.category === cat).length >= 4, `${cat} : au moins 4 tâches`);
+    }
+    // Toutes les tâches de la base finissent par être tirées
+    const seen = new Set();
+    for (let i = 0; i < 2000; i++) drawTasks(random).forEach((id) => seen.add(id));
+    assert.equal(seen.size, tasks.length);
+});
+
+test('T9 à T24 : critères sur états simulés', () => {
+    assert.equal(byId('T9').check({ targetNode: node('P2-Ascenseur', 'ascenseur') }), true);
+    assert.equal(byId('T9').check({ targetNode: node('P2-1') }), false);
+    assert.equal(byId('T11').check({ targetNode: node('V1-1260') }), true);
+    assert.equal(byId('T12').check({ currentBuilding: 'pss' }), true);
+    assert.equal(byId('T13').check({ currentBuilding: 'pss', currentFloor: '1' }), true);
+    assert.equal(byId('T13').check({ currentBuilding: 'pp', currentFloor: '1' }), false);
+    assert.equal(byId('T14').check({ screen: 'place', targetNode: node('V2-1450') }), true);
+    assert.equal(byId('T15').check({ currentBuilding: 'pss', currentFloor: '2' }), true);
+    const pmr = { routePrefPmr: true, startNode: node('P3-1'), endNode: node('P4-2'), activeRouteNodes: ['a'] };
+    assert.equal(byId('T19').check(pmr), true);
+    assert.equal(byId('T19').check({ ...pmr, routePrefPmr: false }), false);
+    assert.equal(byId('T20').check({ screen: 'preview', startNode: node('P2-2'), endNode: node('P3-3') }), true);
+    assert.equal(byId('T21').check({ endNode: node('P4-4'), finalNode: node('P3-3') }), true);
+    assert.equal(byId('T22').check({ startNode: node('P4-1'), endNode: node('P2-3'), activeRouteNodes: ['a'] }), true);
+    assert.equal(byId('T23').check({ screen: 'home' }), true);
+    assert.equal(byId('T24').check({ screen: 'guide', stepIndex: 2 }), true);
+    assert.equal(byId('T24').check({ screen: 'guide', stepIndex: 0 }), false);
 });

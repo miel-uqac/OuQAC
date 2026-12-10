@@ -13,7 +13,7 @@ découvertes importantes.
 
 - Qui : (nombre, profil, exclusions, test pilote)
 - Combien : (nombre de participants)
-- Tâches : (rappel des huit scénarios de [02-taches.md](02-taches.md))
+- Tâches : (rappel des scénarios tirés, 24 au total de [02-taches.md](02-taches.md))
 - Mesures : efficacité, efficience, SEQ, SUS (cf. [03-mesures.md](03-mesures.md))
 - Mode : non modéré (lien partagé) et modéré (séance de démonstration)
 - Appareils et navigateurs couverts

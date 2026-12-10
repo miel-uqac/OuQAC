@@ -95,7 +95,7 @@ export function newSessionId() {
 // (communaute/js/persistence.js, clé 'ouqac.session.v1', version 1) puis marque
 // l'onglet comme déjà ouvert, ce qui fait reprendre le trajet automatiquement au
 // prochain chargement (flow.js : shouldAutoResume). À appeler APRÈS clearAppMemory.
-export function presetTrip({ originId, destinationId, screen = 'guide', stepIndex = 0, noStairs = false }) {
+export function presetTrip({ originId, destinationId, screen = 'guide', stepIndex = 0, noStairs = false, autoResume = true }) {
     localStorage.setItem('ouqac.session.v1', JSON.stringify({
         version: 1,
         destinationId,
@@ -106,5 +106,7 @@ export function presetTrip({ originId, destinationId, screen = 'guide', stepInde
         stepIndex,
         updatedAt: Date.now(),
     }));
-    sessionStorage.setItem('ouqac.tab', '1');
+    // Sans le marqueur d'onglet, le PWA propose « Reprendre » au lieu de reprendre seul
+    if (autoResume) sessionStorage.setItem('ouqac.tab', '1');
+    else sessionStorage.removeItem('ouqac.tab');
 }

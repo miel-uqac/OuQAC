@@ -45,10 +45,9 @@ quoi s'attendre.
 
 ## Ordre des tâches
 
-Les huit tâches sont présentées dans un ordre **aléatoire** par
-participant, pour éviter l'effet d'apprentissage sur la première. Chaque
-participant voit quand même les huit tâches, dans un ordre qui lui est
-propre, enregistré dans ses métadonnées.
+Chaque participant reçoit **cinq tâches tirées au sort** (une par catégorie parmi
+24), dans un ordre aléatoire pour éviter l'effet d'apprentissage sur la première.
+Le tirage est enregistré dans ses métadonnées (`tasksOrder`).
 
 ## Participants prévus
 
