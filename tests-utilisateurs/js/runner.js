@@ -31,7 +31,7 @@
 import { tasks as ALL_TASKS, drawTasks } from './tasks.js';
 import { Chrono } from './chrono.js';
 import { askSeq } from './seq.js';
-import { load, save, clearAppMemory, presetTrip } from './collecteur.js';
+import { load, save, clearAppMemory, presetTrip, startPresence } from './collecteur.js';
 import { closeModal, fadeOutPage } from './modal.js';
 import { Trace } from './trace.js';
 
@@ -72,6 +72,8 @@ export async function startRunner() {
         session.tasksOrder = drawTasks();
         save(session);
     }
+
+    startPresence(session, () => current.task?.id ?? null);
 
     const taskButton = createTaskButton();
     taskButton.addEventListener('click', openRecallModal);

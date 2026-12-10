@@ -26,18 +26,17 @@ première tâche. Il est également lu à voix haute lors d'un test en présence
 >
 > **Ce qui est enregistré.** Le temps que vous mettez, le nombre de clics
 > ou de touchers, le résultat de chaque tâche, vos réponses au
-> questionnaire, et le type d'appareil et de navigateur. Rien d'autre. Pas votre nom, pas votre adresse courriel,
+> questionnaire, et le type d'appareil et de navigateur. Pendant le test, l'équipe voit en
+> direct combien de personnes sont en cours, sans savoir qui. Rien d'autre. Pas votre nom, pas votre adresse courriel,
 > pas de vidéo, pas de son.
 >
 > **Ce qui en est fait.** Les données servent au rapport du cours, interne
 > à l'équipe et à l'enseignant. Elles ne sont pas publiées sur Internet.
 >
 > **Où sont les données.** Sur un serveur de l'équipe situé en France
-> (hébergeur OVH, Strasbourg), sans service tiers, dans le respect du
-> RGPD : seulement les données utiles au test, aucune donnée directement
-> identifiante. Elles sont supprimées à la fin du cours. Pour qu'on efface
-> les vôtres avant, donnez-nous l'identifiant de session affiché sur la
-> page d'accueil.
+> (hébergeur OVH, Strasbourg), sans service tiers : seulement les données
+> utiles au test, aucune donnée directement identifiante. Elles sont
+> supprimées à la fin du cours.
 >
 > **Vous pouvez arrêter à tout moment**, sans avoir à vous justifier.
 > Fermez simplement l'onglet.

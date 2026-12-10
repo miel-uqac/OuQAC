@@ -110,3 +110,22 @@ export function presetTrip({ originId, destinationId, screen = 'guide', stepInde
     if (autoResume) sessionStorage.setItem('ouqac.tab', '1');
     else sessionStorage.removeItem('ouqac.tab');
 }
+
+/**
+ * Signal de présence : toutes les 20 s, l'équipe voit combien de personnes sont en
+ * cours et à quelle tâche (tableau de bord en direct). Envoie l'identifiant de session
+ * et la tâche, rien d'autre. Un échec est sans importance : le test continue.
+ * `getTask` retourne l'identifiant de la tâche en cours (ou 'questionnaire', ou null).
+ */
+export function startPresence(session, getTask) {
+    const send = () => {
+        fetch('/api/presence', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({ sessionId: session.sessionId, pilote: Boolean(session.pilote), task: getTask() }),
+        }).catch(() => {});
+    };
+    send();
+    return setInterval(send, 20_000);
+}

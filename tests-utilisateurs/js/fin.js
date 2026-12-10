@@ -14,13 +14,14 @@
  */
 
 import { SUS_STATEMENTS, SUS_SCALE_LABELS, calculateSusScore, susInterpretation } from './sus.js';
-import { load, downloadJson, clear } from './collecteur.js';
+import { load, downloadJson, clear, startPresence } from './collecteur.js';
 import { taskCountWord } from './tasks.js';
 
 // Récepteur auto-hébergé (VPS en France), même origine que le site : voir collecte/serveur.mjs
 const COLLECT_ENDPOINT = '/api/reponse';
 
 const session = load();
+if (session) startPresence(session, () => 'questionnaire');
 
 document.getElementById('tu-count').textContent = taskCountWord();
 

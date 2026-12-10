@@ -42,6 +42,24 @@ qu'une fois (un renvoi est ignoré sans erreur), 20 requêtes par minute et par 
 **Données personnelles** : l'adresse IP ne sert qu'à limiter le débit, en mémoire ; elle n'est
 écrite ni dans le fichier ni dans les journaux (Caddy ne journalise pas les requêtes de ce site).
 
+### Tableau de bord en direct
+
+Adresse : `https://testouqac.malobesson.fr/api/tableau` (identifiant libre, mot de passe demandé
+par le navigateur). Il se rafraîchit seul toutes les 10 s et montre : personnes **en cours**
+(avec la tâche où elles en sont), démarrés, terminés, quittés en route, SUS moyen et médian,
+résultats par tâche et par catégorie, derniers questionnaires et réponses ouvertes. Les sessions
+pilotes (`?pilote=1`) sont exclues des chiffres.
+
+- Le mot de passe est dans `~/testouqac-collecte/.dashboard-pass` sur le VPS
+  (`ssh debian@51.91.158.8 cat testouqac-collecte/.dashboard-pass`). Il n'est pas dans le dépôt.
+- **Présence** : pendant le test, la page envoie toutes les 20 s `POST /api/presence` (identifiant de
+  session + tâche en cours, rien d'autre). Une personne est « en cours » si son dernier signal date
+  de moins de 60 s et si elle n'a pas encore envoyé son questionnaire. Les signaux restent en mémoire ;
+  seule la **première apparition** d'une session est écrite (`sessions.jsonl`, sans adresse IP).
+- « Quittés en route » = démarrés − terminés − en cours (estimation : un onglet en veille peut passer
+  pour parti puis revenir).
+- Le service n'a aucune base de données : le tableau relit `reponses.jsonl` à chaque rafraîchissement.
+
 ### Exploitation
 
 ```bash
