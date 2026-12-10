@@ -110,7 +110,7 @@ export async function startRunner() {
         updateTaskButton(taskButton, i + 1, session.tasksOrder.length);
         await showNextTaskModal(task, i + 1, session.tasksOrder.length);
 
-        const result = await runTask(task, state, i + 1, session.tasksOrder.length);
+        const result = await runTask(task, state, i + 1, session.tasksOrder.length, Boolean(session.pilote));
         session.tasks.push({ id: task.id, ...result });
         save(session);
 
@@ -170,7 +170,7 @@ function prepareScenario(task, state) {
 // Déroulement d'une tâche
 // ============================================================
 
-async function runTask(task, state, pos, total) {
+async function runTask(task, state, pos, total, pilote) {
     const chrono = new Chrono();
     chrono.start();
     const trace = new Trace(state);
@@ -213,8 +213,13 @@ async function runTask(task, state, pos, total) {
     // Ferme la modale de rappel si elle est restée ouverte
     document.querySelector('.tu-modal .tu-recall')?.closest('.tu-modal')?.remove();
 
-    await showResultPopup(outcome);
-    const seq = await askSeq();
+    // Le participant ne reçoit ni « Bravo » ni « Échec » avant la note : cela influencerait
+    // son jugement de difficulté (et ajoutait un écran par tâche). Le résultat technique
+    // reste dans les mesures. En mode pilote, l'écran de résultat détaillé est conservé
+    // pour vérifier que la tâche s'est bien validée.
+    if (pilote) await showResultPopup(outcome);
+    const kickers = { success: 'Tâche terminée', timeout: 'Temps écoulé', abandon: 'Tâche passée' };
+    const seq = await askSeq({ kicker: kickers[outcome] || 'Tâche terminée' });
 
     current.task = null;
     current.chrono = null;
@@ -396,6 +401,13 @@ function showNextTaskModal(nextTask, pos, total) {
         p.className = 'tu-next-scenario';
         p.textContent = nextTask.scenario;
         content.appendChild(p);
+
+        if (pos === 1) {
+            const hint = document.createElement('p');
+            hint.className = 'tu-next-hint';
+            hint.textContent = 'Le bouton T, en haut à droite de la carte, permet de relire la consigne à tout moment.';
+            content.appendChild(hint);
+        }
 
         const btn = document.createElement('button');
         btn.type = 'button';

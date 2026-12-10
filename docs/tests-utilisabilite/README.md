@@ -7,7 +7,7 @@ Préparation, protocole et résultats des tests utilisateurs d'OùQAC pour le co
 
 On veut vérifier si des étudiants UQAC qui n'ont jamais vu le site parviennent
 à accomplir huit tâches réalistes sur le panel communauté, sans aide, en
-une dizaine de minutes au total, et s'ils trouvent l'expérience satisfaisante.
+environ douze minutes au total, et s'ils trouvent l'expérience satisfaisante.
 
 La méthode retenue est un **test à distance non modéré** : le participant
 ouvre une URL sur son téléphone ou un ordinateur, l'application lui donne

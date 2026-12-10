@@ -7,8 +7,9 @@
 
 Huit tâches, formulées en scénarios (contexte + objectif), sans jamais
 indiquer où cliquer. L'ordre est randomisé entre participants pour éviter
-l'effet d'apprentissage sur la première tâche. Durée visée : environ 10
-minutes au total (le compteur de l'accueil se calcule à partir de la liste de
+l'effet d'apprentissage sur la première tâche. Durée visée : environ 12
+minutes au total, questionnaire final compris (estimation à confirmer par le
+pilote ; le compteur de l'accueil se calcule à partir de la liste de
 tâches, voir `tasks.js`).
 
 Les critères de réussite sont évalués en observant l'objet `state` du module
@@ -243,8 +244,13 @@ salles utilisées, pas ce format.
 
 ## Entre chaque tâche
 
-- Message neutre : « Merci. Tâche suivante. »
-- SEQ posé juste après le résultat (succès ou échec), cf. [03-mesures.md](03-mesures.md).
+- Le participant ne reçoit **ni « Bravo » ni « Échec »** avant la note : cela
+  influencerait son jugement de difficulté. Un titre neutre (« Tâche terminée »,
+  « Temps écoulé », « Tâche passée ») précède directement la question SEQ, sans
+  note présélectionnée. Le résultat technique est enregistré dans les mesures.
+- En **mode pilote** (`?pilote=1`), l'écran « Tâche validée / Temps écoulé » est
+  conservé pour vérifier que la tâche s'est bien validée.
+- SEQ posé juste après la tâche (succès, temps écoulé ou abandon), cf. [03-mesures.md](03-mesures.md).
 - L'état de l'application est **réinitialisé** entre deux tâches (rechargement
   léger du runner, pas de l'application) pour que le participant reparte d'une
   page propre.

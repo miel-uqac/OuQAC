@@ -96,5 +96,5 @@ test('T8 : écran « Je me suis perdu » ouvert', () => {
 
 test('les textes d\'accueil suivent le nombre de tâches', () => {
     assert.equal(taskCountWord(), 'huit');
-    assert.equal(taskMinutes(), 10);
+    assert.equal(taskMinutes(), 12); // 8 x 75 s + 2 min de questionnaire
 });

@@ -443,11 +443,41 @@ code {
 .tu-seq-end-left { text-align: left; }
 .tu-seq-end-right { text-align: right; }
 
-.tu-seq-btn:hover, .tu-seq-btn:focus {
+/* Survol seulement avec une souris (au toucher, :hover reste collé sur la dernière note touchée) */
+@media (hover: hover) {
+    .tu-seq-btn:hover {
+        background: var(--tu-primary);
+        color: #ffffff;
+        border-color: var(--tu-primary);
+    }
+}
+
+/* Focus clavier : un contour, jamais un remplissage (le remplissage ressemblerait à une note choisie) */
+.tu-seq-btn:focus-visible {
+    outline: 3px solid var(--tu-primary);
+    outline-offset: 2px;
+}
+
+.tu-seq-btn:active {
     background: var(--tu-primary);
     color: #ffffff;
     border-color: var(--tu-primary);
-    outline: none;
+}
+
+#tu-seq-title:focus { outline: none; }
+
+.tu-next-hint {
+    margin: 0 0 16px;
+    font-size: 0.9rem;
+    color: var(--tu-muted);
+}
+
+details.tu-card summary {
+    cursor: pointer;
+    font-weight: 600;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
 }
 
 /* ============================================================

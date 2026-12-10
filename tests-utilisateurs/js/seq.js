@@ -12,7 +12,9 @@
 
 import { closeModal } from './modal.js';
 
-export function askSeq() {
+// kicker : phrase neutre au-dessus de la question (ex. « Tâche terminée »). Aucune note
+// n'est présélectionnée : le focus initial va au titre, pas à un bouton.
+export function askSeq({ kicker = '' } = {}) {
     return new Promise((resolve) => {
         const modal = document.createElement('div');
         modal.className = 'tu-modal';
@@ -21,10 +23,14 @@ export function askSeq() {
         modal.setAttribute('aria-labelledby', 'tu-seq-title');
         modal.innerHTML = `
             <div class="tu-modal-content">
-                <h2 id="tu-seq-title">Dans l'ensemble, cette tâche était&hellip;</h2>
-                <div class="tu-seq-scale">
+                ${kicker ? `<div class="tu-next-kicker">${kicker}</div>` : ''}
+                <h2 id="tu-seq-title" tabindex="-1">Dans l'ensemble, cette tâche était&hellip;</h2>
+                <div class="tu-seq-scale" role="group" aria-labelledby="tu-seq-title">
                     ${[1, 2, 3, 4, 5, 6, 7]
-                        .map((n) => `<button type="button" class="tu-seq-btn" data-seq="${n}" aria-label="Note ${n} sur 7">${n}</button>`)
+                        .map((n) => {
+                            const end = n === 1 ? ', très difficile' : n === 7 ? ', très facile' : '';
+                            return `<button type="button" class="tu-seq-btn" data-seq="${n}" aria-label="${n} sur 7${end}">${n}</button>`;
+                        })
                         .join('')}
                 </div>
                 <div class="tu-seq-ends" aria-hidden="true">
@@ -46,8 +52,8 @@ export function askSeq() {
 
         document.body.appendChild(modal);
 
-        // Focus la première note pour permettre la navigation clavier
-        const firstBtn = modal.querySelector('.tu-seq-btn');
-        if (firstBtn) firstBtn.focus();
+        // Le focus va au titre (annoncé par les lecteurs d'écran) : la Tab mène ensuite aux notes,
+        // et aucun bouton n'a l'air déjà choisi.
+        modal.querySelector('#tu-seq-title').focus({ preventScroll: true });
     });
 }

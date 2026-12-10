@@ -12,7 +12,7 @@ biais d'hétérogénéité).
 > Je t'expliquer rapidement : tu vas avoir huit tâches à faire sur ton
 > téléphone (ou l'ordinateur). Chaque tâche prend environ une minute.
 > Après chaque tâche, une petite question. À la fin, un court
-> questionnaire. En tout, dix minutes environ.
+> questionnaire. En tout, douze minutes environ.
 >
 > **Important : je teste le site web, pas toi.** Si quelque chose n'est
 > pas clair, c'est le site qui a un problème, c'est exactement ce qu'on

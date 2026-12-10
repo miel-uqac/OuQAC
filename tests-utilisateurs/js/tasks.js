@@ -127,7 +127,8 @@ const COUNT_WORDS = ['zéro', 'une', 'deux', 'trois', 'quatre', 'cinq', 'six', '
 export function taskCountWord() {
     return COUNT_WORDS[tasks.length] ?? String(tasks.length);
 }
-// Environ 75 secondes par tâche, arrondi aux 5 minutes (au moins 5)
+// Estimation à confirmer par le pilote : environ 75 secondes par tâche + 2 minutes de
+// questionnaire final. L'accueil annonce ce total, questionnaire compris.
 export function taskMinutes() {
-    return Math.max(5, Math.round((tasks.length * 1.25) / 5) * 5);
+    return Math.round(tasks.length * 1.25 + 2);
 }
