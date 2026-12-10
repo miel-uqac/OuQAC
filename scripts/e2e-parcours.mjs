@@ -229,6 +229,26 @@ async function linkScenario(chrome, base) {
     check('le résumé annonce « Du niveau 2 au niveau 4 »', await run(`return document.getElementById('preview-stats').textContent.includes('Du niveau 2 au niveau 4')`));
 }
 
+// Arrivée : tout le tracé en vert, pastille et bouton entièrement visibles (petit écran compris)
+async function arrivalScenario(chrome, base) {
+    console.log('\nArrivée');
+    const run = code => chrome.run(PAGE_TOOLS + code);
+    await chrome.size(360, 640, true);
+    await chrome.goto(`${base}/communaute/?nosw=1&depuis=P2-1&vers=P3-3`);
+    await run(`await until(() => screen() === 'preview'); buttonByText(document, 'Démarrer le guidage').click(); await until(() => screen() === 'guide');
+        for (let i = 0; i < 20; i++) { const a = document.getElementById('btn-arrived'); if (a && !a.hidden) { a.click(); break; } document.getElementById('btn-next').click(); await wait(400); }
+        return await until(() => screen() === 'arrived')`);
+    await run(`await wait(1500); return 1`);
+    check('arrivée : tout le tracé est en vert', await run(`
+        const colors = [...document.querySelectorAll('.leaflet-overlay-pane path')].map(p => p.getAttribute('stroke')).filter(c => c && c !== '#ffffff');
+        return colors.length > 0 && colors.every(c => c === '#2f8a3f');`));
+    check('arrivée : la pastille verte et le bouton Terminer sont entièrement visibles', await run(`
+        const sheet = document.getElementById('sheet').getBoundingClientRect();
+        const check = document.querySelector('.arrived-check').getBoundingClientRect();
+        const end = document.getElementById('btn-end').getBoundingClientRect();
+        return check.top >= sheet.top + 10 && check.bottom <= end.top && end.bottom <= innerHeight + 1;`));
+}
+
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}`;
 let chrome = null;
@@ -239,6 +259,7 @@ try {
     await pavilionScenario(chrome, base);
     await smallScreenScenario(chrome, base);
     await linkScenario(chrome, base);
+    await arrivalScenario(chrome, base);
     check('aucune erreur JavaScript', chrome.errors.length === 0, chrome.errors.join(' | '));
 } catch (error) {
     console.error(error.message);

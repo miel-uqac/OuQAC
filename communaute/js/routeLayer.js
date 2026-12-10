@@ -109,15 +109,17 @@ export function routeLatLngs(route, floor = null) {
 
 /**
  * Redessine le trajet pour le niveau affiché.
- * steps : consignes groupées ; stepIndex : null en aperçu.
+ * steps : consignes groupées ; stepIndex : null en aperçu ; finished : trajet terminé, tout le tracé en vert.
  */
-export function drawRoute({ route, steps, stepIndex, floor, arrowDeg = 0 }) {
+export function drawRoute({ route, steps, stepIndex, floor, arrowDeg = 0, finished = false }) {
     routeGroup.clearLayers();
     if (!route) return;
     const nodes = route.nodes.map(nodeAt);
-    const states = stepIndex === null || stepIndex === undefined
-        ? new Array(route.paths.length).fill('preview')
-        : getSegmentStates(steps, stepIndex, route.paths.length);
+    const states = finished
+        ? new Array(route.paths.length).fill('done')
+        : stepIndex === null || stepIndex === undefined
+            ? new Array(route.paths.length).fill('preview')
+            : getSegmentStates(steps, stepIndex, route.paths.length);
 
     // Dessous : les restants, puis les confirmés, puis l'actif au-dessus
     const order = ['todo', 'preview', 'done', 'active'];

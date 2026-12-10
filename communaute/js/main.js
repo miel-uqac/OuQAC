@@ -596,14 +596,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function redraw() {
         const floor = state.currentFloor;
-        const routeShown = state.activeRoute && ['preview', 'guide', 'lost'].includes(state.screen);
+        const routeShown = state.activeRoute && ['preview', 'guide', 'lost', 'arrived'].includes(state.screen);
         if (routeShown) {
             Layer.clearSelection();
             Layer.drawRoute({
                 route: state.activeRoute,
                 steps: state.groupedSteps,
-                stepIndex: state.screen === 'preview' ? null : state.stepIndex,
+                stepIndex: ['preview', 'arrived'].includes(state.screen) ? null : state.stepIndex,
                 floor,
+                finished: state.screen === 'arrived',
                 arrowDeg: state.screen === 'guide' ? (activeHeading() ?? 0) + getRotation() : 0
             });
             if (state.screen === 'lost') Layer.drawLandmark(lostNode && String(lostNode.userData.floor) === floor ? lostNode : null);
@@ -1118,7 +1119,8 @@ document.addEventListener('DOMContentLoaded', () => {
             next: state.finalNode ? { name: dataOf(state.finalNode).name, onContinue: continueToFinal } : null
         });
         goTo('arrived');
-        frame('campus');
+        // Tout le tracé parcouru (en vert) sur le niveau d'arrivée ; sans trajet connu, vue d'ensemble du campus
+        frame(state.activeRoute ? 'route-floor' : 'campus');
     }
 
     // Arrêt intermédiaire : le trajet vers l'arrêt est un trajet normal ; à l'arrivée on enchaîne

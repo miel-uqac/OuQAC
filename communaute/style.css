@@ -1686,3 +1686,9 @@ html[data-compact] .seg-btn i { display: none; }
 @media (min-width: 900px) and (hover: hover) and (pointer: fine) {
     html:not([data-text="large"]):not([data-text="xlarge"]) { font-size: 87.5%; }
 }
+
+/* Arrivée : la fiche est assez haute pour montrer la pastille verte, le nom de la salle et les boutons
+   (avec « Continuer vers... » en plus quand il y a un arrêt suivant) ; avant, la pastille était coupée */
+.sheet[data-screen="arrived"].sheet-peek { height: min(17.5rem, var(--sheet-max)); }
+.sheet[data-screen="arrived"].sheet-peek:has(#btn-continue:not([hidden])) { height: min(22rem, var(--sheet-max)); }
+.screen-arrived .screen-scroll { gap: 0.35rem; }

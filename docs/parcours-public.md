@@ -132,3 +132,9 @@ Question posée : les pavillons autres que le Principal ont-ils la bonne échell
 - **Résultat :** le dessin de chaque plan (Principal, Alphonse-Desjardins, Sciences Santé) épouse le contour OSM de son bâtiment : le calibrage est cohérent. Les bâtiments paraissent à des échelles différentes parce qu'ils le sont vraiment (contours OSM : 8 489 m2 pour le Principal, 1 557 m2 pour Alphonse-Desjardins, 945 m2 pour Sciences Santé).
 - Le rapport page / bâtiment varie (2,08 ; 2,33 ; 2,57) à cause des marges des pages SVG, ce qui est sans effet sur l'échelle du dessin.
 - L'affichage de contrôle ne marche qu'en développement : `graph/sources` n'est pas déployé.
+
+## Quinzième passe (écran d'arrivée)
+
+- **Tracé complet en vert :** à l'arrivée, le trajet reste affiché en entier, en vert (style « parcouru »), sur le niveau d'arrivée, et la carte est cadrée dessus (`drawRoute({ finished: true })` dans `communaute/js/routeLayer.js`, `redraw` et `openArrived` dans `main.js`). Sans trajet connu (reprise de session), on garde la vue d'ensemble du campus.
+- **Pastille verte coupée :** la fiche d'arrivée faisait 10,75 rem, trop peu pour la pastille, le titre, le nom et le bouton. Elle fait maintenant 17,5 rem, ou 22 rem quand le bouton « Continuer vers... » est présent (arrêt suivant).
+- Test e2e à 360 x 640 : tracé entièrement vert, pastille et bouton « Terminer » entièrement visibles.
