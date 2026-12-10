@@ -37,6 +37,7 @@ import { parseDestinationParams, parseActionParam, findNodeByName } from '../../
 import { detectEnv, installMode, bannerDue, gateDue, snoozeUntilFrom, INSTALL_STEPS } from './install.js';
 import { loadSession, saveSession, clearSession, loadRecents, saveRecents, loadPrefs, savePrefs } from './persistence.js';
 import { APP_VERSION } from '../../shared/js/version.js';
+import { mountRoomLabels, refreshRoomLabels } from './roomLabels.js';
 import { buildReport, rankNearest, pathLengthMeters, estimateSeconds, formatDuration, addRecent, filterRecents, isOnCampus } from './extras.js';
 
 const LEVEL_BY_SCREEN = { home: 'peek', place: 'peek', origin: 'mid', preview: 'mid', guide: 'peek', lost: 'mid', arrived: 'peek' };
@@ -63,6 +64,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // Préférences d'aide et d'affichage, gardées sur l'appareil seulement
     const prefs = loadPrefs();
     Layer.mountLayers();
+    // Numéros de salle sur le plan : les toucher revient à toucher la salle (voir tapNode)
+    // Seulement là où toucher une salle a un effet (accueil, fiche, choix du départ)
+    mountRoomLabels({
+        select: node => tapNode(node),
+        show: () => getMapTapAction(state.screen) !== 'ignore',
+        exclude: () => [state.targetNode, state.startNode]
+    });
     loadAndBoot();
 
     // ----------------------------------------------------------------
@@ -612,6 +620,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (state.screen === 'arrived') Layer.clearSelection();
             else Layer.drawSelection({ target: state.targetNode, origin: ['origin', 'preview'].includes(state.screen) ? state.startNode : null, floor });
         }
+        refreshRoomLabels();
     }
 
     function blurActive() {
@@ -760,12 +769,23 @@ document.addEventListener('DOMContentLoaded', () => {
         if (action === 'ignore') return; // guidage, aperçu, arrivée : un toucher accidentel ne change rien
         const node = nodeNear(event.latlng, state.currentFloor, action === 'choose-origin' ? isOriginCandidate : isSearchable);
         if (node) {
-            if (action === 'open-place') openPlace(node);
-            else chooseOrigin(node);
+            tapNode(node);
             return;
         }
         if (state.screen === 'home' || state.screen === 'place') sheet.collapseAtMost('peek');
     });
+
+    // Une salle touchée (sur le plan ou par son numéro) : fiche du lieu, ou départ pendant le choix du départ
+    function tapNode(node) {
+        const action = getMapTapAction(state.screen);
+        if (action === 'open-place') {
+            blurActive();
+            UI.toggleMenu(null, false);
+            openPlace(node);
+        } else if (action === 'choose-origin' && isOriginCandidate(node.userData)) {
+            chooseOrigin(node);
+        }
+    }
 
     map.on('moveend', () => {
         if (!contextNode()) syncBuilding();

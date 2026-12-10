@@ -121,6 +121,26 @@ h1, h2, h3, h4, p { margin: 0; }
 
 .ouqac-icon { background: transparent; border: none; }
 
+/* Numéros des salles sur le plan (roomLabels.js) : boutons touchables et atteignables au clavier */
+.room-label-icon { background: transparent; border: none; }
+.room-label {
+    display: inline-block;
+    transform: translate(-50%, -50%);
+    padding: 2px 6px;
+    background: #ffffff;
+    color: var(--ink);
+    border: 1.5px solid var(--accent-dark);
+    border-radius: 6px;
+    font: 600 0.72rem/1.25 system-ui, sans-serif;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+}
+.room-label-icon:hover .room-label,
+.room-label-icon:active .room-label { background: var(--accent-soft); }
+.room-label-icon:focus { outline: none; }
+.room-label-icon:focus-visible .room-label { outline: 3px solid var(--accent); outline-offset: 2px; }
+
 
 /* Repères du trajet : forme + pictogramme, pas seulement la couleur */
 .mk { rotate: calc(var(--map-rot, 0deg) * -1); transition: rotate var(--rot-time, 0.9s) cubic-bezier(0.45, 0, 0.25, 1); }

@@ -39,7 +39,7 @@ export function mountLayers() {
 
 // Où dessiner le repère d'un lieu : une salle est posée sur sa porte dans le graphe, on la dessine un peu
 // à l'intérieur (voir anchor.js). Les autres lieux (couloirs, escaliers, ascenseurs) restent sur leur point.
-function displayLatLng(node) {
+export function displayLatLng(node) {
     const here = node.getLatLng();
     if (node.userData.type !== 'salle') return here;
     const id = node.userData.id;
