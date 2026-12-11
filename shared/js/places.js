@@ -31,15 +31,23 @@
  * * RÉFÉRENCE : docs/lieux-courants.md
  **/
 
-// Minuscules, sans accents, espaces internes réduits à un seul
+// Lettres qui ne se décomposent pas en « lettre + accent » : on les ramène à leur équivalent usuel
+const LETTER_FOLDS = { 'ß': 'ss', 'œ': 'oe', 'æ': 'ae', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'ı': 'i' };
+
+// Texte comparable : peu importe la casse (y compris MAJUSCULES du clavier iPhone), les accents, les formes
+// larges ou typographiques (ｐ, ﬁ, ², tirets longs, apostrophes courbes), les espaces insécables ou invisibles.
 export function normalizeText(text) {
     if (typeof text !== 'string') return '';
     return text
-        .normalize('NFD')                  // "é" devient "e" + accent combinant
-        .replace(/[̀-ͯ]/g, '')   // on retire les accents combinants
+        .normalize('NFKD')                         // « é » devient « e » + accent ; « ｐ », « ﬁ », « ² » reprennent leur forme usuelle
+        .replace(/[̀-ͯ]/g, '')          // on retire les accents combinants
+        .replace(/[​-‍⁠﻿­]/g, '') // espaces de largeur nulle, trait d'union conditionnel
         .toLowerCase()
+        .replace(/[ßœæøłđı]/g, letter => LETTER_FOLDS[letter])
+        .replace(/[‐-―−﹘﹣－]/g, '-')    // tous les tirets (insécable, demi-cadratin, moins...) valent « - »
+        .replace(/[‘’‚‛′`´ʼ]/g, "'")                // apostrophes courbes et accents graves
         .trim()
-        .replace(/\s+/g, ' ');
+        .replace(/\s+/g, ' ');                     // \s couvre aussi l'espace insécable
 }
 
 // Lieux courants : nœuds featured avec un nom, triés par ordre alphabétique français.

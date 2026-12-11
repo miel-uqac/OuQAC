@@ -176,3 +176,51 @@ test('searchPlaces préfère l\'exact et ne tolère les fautes que sans résulta
     assert.deepEqual(searchPlaces(nodes, 'cafe', n => n.type === 'wc'), []);
     assert.equal(searchPlaces(nodes, 'cafe', () => true, 1).length, 1);
 });
+
+// ----- Recherche insensible à la casse, aux accents et à la typographie -----
+
+test('searchPlaces : un code de salle se trouve quelle que soit la façon de le taper', () => {
+    const nodes = [
+        { id: '1', name: 'P3-3', type: 'salle' },
+        { id: '2', name: 'V2-1450', type: 'salle' },
+        { id: '3', name: 'L\'Escale', type: 'salle' }
+    ];
+    const variantes = [
+        'p3-3', 'P3-3', 'p3 3', 'P 3 - 3', 'p33', 'P3_3', 'P3.3', '  p3-3  ',
+        'P3‑3', 'P3–3', 'P3—3', 'P3−3',   // tirets insécable, demi-cadratin, cadratin, moins
+        'P3 3',                                          // espace insécable
+        'P​3-3',                                         // espace de largeur nulle
+        'Ｐ３－３'                            // « Ｐ３－３ » en caractères pleine largeur
+    ];
+    for (const q of variantes) {
+        assert.deepEqual(searchPlaces(nodes, q).map(n => n.id), ['1'], `requête ${JSON.stringify(q)}`);
+    }
+    for (const q of ['v2 1450', 'V2-1450', 'v21450', 'V2‑1450']) {
+        assert.deepEqual(searchPlaces(nodes, q).map(n => n.id), ['2'], `requête ${JSON.stringify(q)}`);
+    }
+});
+
+test('searchPlaces : accents, apostrophes courbes et majuscules ne changent rien', () => {
+    const nodes = [{ id: '1', name: 'Cafétéria', type: 'salle' }, { id: '2', name: 'L\'Escale', type: 'salle' }];
+    for (const q of ['cafeteria', 'CAFÉTÉRIA', 'Cafeteria', 'cafétéria']) {
+        assert.deepEqual(searchPlaces(nodes, q).map(n => n.id), ['1'], q);
+    }
+    for (const q of ['l\'escale', 'L’ESCALE', 'l’Escale', 'lescale', 'l escale']) {
+        assert.deepEqual(searchPlaces(nodes, q).map(n => n.id), ['2'], q);
+    }
+});
+
+test('normalizeText : formes typographiques ramenées à leur équivalent usuel', () => {
+    assert.equal(normalizeText('Straße'), 'strasse');
+    assert.equal(normalizeText('Œuvre'), 'oeuvre');
+    assert.equal(normalizeText('ﬁn'), 'fin');
+    assert.equal(normalizeText('Ｐ３'), 'p3');
+    assert.equal(normalizeText('a  b'), 'a b');
+});
+
+test('searchPlaces : une requête vide, des espaces ou des symboles seuls ne renvoient rien et ne plantent pas', () => {
+    const nodes = [{ id: '1', name: 'P3-3', type: 'salle' }];
+    for (const q of ['', '   ', '---', '%%', null, undefined, 42]) {
+        assert.deepEqual(searchPlaces(nodes, q), [], String(q));
+    }
+});
