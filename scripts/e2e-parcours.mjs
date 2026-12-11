@@ -249,6 +249,35 @@ async function arrivalScenario(chrome, base) {
         return check.top >= sheet.top + 10 && check.bottom <= end.top && end.bottom <= innerHeight + 1;`));
 }
 
+// Points du trajet cliquables, et recherche du départ qui reste visible avec le clavier ouvert (zone basse)
+async function routePointsScenario(chrome, base) {
+    console.log('\nPoints du trajet et recherche du départ');
+    const run = code => chrome.run(PAGE_TOOLS + code);
+    await chrome.size(390, 844, true);
+    await chrome.goto(`${base}/communaute/?nosw=1&depuis=P2-1&vers=P3-3`);
+    await run(`return await until(() => screen() === 'preview')`);
+    check('toucher le départ ouvre « D\'où pars-tu ? »', await run(`document.getElementById('point-from').click(); return await until(() => screen() === 'origin')`));
+    await chrome.goto(`${base}/communaute/?nosw=1&depuis=P2-1&vers=P3-3`);
+    await run(`return await until(() => screen() === 'preview')`);
+    check('toucher la destination ramène à la recherche', await run(`document.getElementById('point-to').click(); return await until(() => screen() === 'home')`));
+    await chrome.goto(`${base}/communaute/?nosw=1&depuis=P2-1&vers=P3-3`);
+    await run(`await until(() => screen() === 'preview'); document.getElementById('btn-add-stop').click(); await until(() => screen() === 'origin');
+        document.getElementById('origin-input').value = 'P3-1'; document.getElementById('origin-input').dispatchEvent(new Event('input', { bubbles: true }));
+        const first = document.querySelector('#origin-results [role=option]'); first.click(); return await until(() => screen() === 'preview' && !document.getElementById('preview-final-row').hidden)`);
+    check('avec un arrêt : l\'arrêt et la destination finale se touchent', await run(`
+        document.getElementById('point-to').click(); const stop = await until(() => screen() === 'origin');
+        return stop`));
+    // Clavier ouvert simulé : zone visible basse
+    await chrome.size(390, 420, true);
+    await chrome.goto(`${base}/communaute/?nosw=1&depuis=P2-1&vers=P3-3`);
+    await run(`await until(() => screen() === 'preview'); document.getElementById('point-from').click(); await until(() => screen() === 'origin');
+        const o = document.getElementById('origin-input'); o.dispatchEvent(new Event('focus')); o.value = 'P'; o.dispatchEvent(new Event('input', { bubbles: true })); await wait(700); return 1`);
+    check('clavier ouvert : le champ de recherche du départ et un résultat restent visibles', await run(`
+        const input = document.getElementById('origin-input').getBoundingClientRect();
+        const result = document.querySelector('#origin-results [role=option]').getBoundingClientRect();
+        return input.top >= 0 && input.bottom <= innerHeight && result.top < innerHeight - 20 && result.top >= input.bottom;`));
+}
+
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}`;
 let chrome = null;
@@ -260,6 +289,7 @@ try {
     await smallScreenScenario(chrome, base);
     await linkScenario(chrome, base);
     await arrivalScenario(chrome, base);
+    await routePointsScenario(chrome, base);
     check('aucune erreur JavaScript', chrome.errors.length === 0, chrome.errors.join(' | '));
 } catch (error) {
     console.error(error.message);

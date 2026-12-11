@@ -565,6 +565,18 @@ export function renderPreview({ origin, destination, finalDestination, groupedSt
     btnOrigin.onclick = handlers.onChangeOrigin;
     btnDest.onclick = handlers.onChangeDestination;
 
+    // Chaque point du trajet se touche pour être changé : départ, destination (ou arrêt), puis destination finale
+    const withStop = Boolean(finalDestination);
+    const pointFrom = document.getElementById('point-from');
+    const pointTo = document.getElementById('point-to');
+    const pointFinal = document.getElementById('preview-final-row');
+    pointFrom.onclick = handlers.onChangeOrigin;
+    pointFrom.setAttribute('aria-label', `Départ : ${origin ? origin.name : 'non choisi'}. Changer le départ`);
+    pointTo.onclick = withStop ? (handlers.onAddStop || null) : handlers.onChangeDestination;
+    pointTo.setAttribute('aria-label', `${withStop ? 'Arrêt' : 'Destination'} : ${destination ? destination.name : 'non choisie'}. ${withStop ? 'Changer l\'arrêt' : 'Changer la destination'}`);
+    pointFinal.onclick = handlers.onChangeDestination;
+    pointFinal.setAttribute('aria-label', `Destination finale : ${finalDestination ? finalDestination.name : ''}. Changer la destination`);
+
     // Arrêt intermédiaire : proposé seulement sur un trajet valide, hors reprise d'un trajet précédent
     const btnAddStop = document.getElementById('btn-add-stop');
     const btnRemoveStop = document.getElementById('btn-remove-stop');

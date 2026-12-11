@@ -138,3 +138,9 @@ Question posée : les pavillons autres que le Principal ont-ils la bonne échell
 - **Tracé complet en vert :** à l'arrivée, le trajet reste affiché en entier, en vert (style « parcouru »), sur le niveau d'arrivée, et la carte est cadrée dessus (`drawRoute({ finished: true })` dans `communaute/js/routeLayer.js`, `redraw` et `openArrived` dans `main.js`). Sans trajet connu (reprise de session), on garde la vue d'ensemble du campus.
 - **Pastille verte coupée :** la fiche d'arrivée faisait 10,75 rem, trop peu pour la pastille, le titre, le nom et le bouton. Elle fait maintenant 17,5 rem, ou 22 rem quand le bouton « Continuer vers... » est présent (arrêt suivant).
 - Test e2e à 360 x 640 : tracé entièrement vert, pastille et bouton « Terminer » entièrement visibles.
+
+## Seizième passe (menu d'itinéraire et recherche du départ)
+
+- **Points du trajet cliquables :** dans l'aperçu, chaque ligne (départ, destination ou arrêt, destination finale) est un bouton d'au moins 44 px avec une flèche : départ vers « D'où pars-tu ? », destination vers la recherche, arrêt vers « Changer l'arrêt », destination finale vers la recherche (`point-from`, `point-to`, `preview-final-row` ; branchement dans `renderPreview`, `views/ui.js`).
+- **Recherche du départ avec le clavier ouvert :** sur « D'où pars-tu ? », la fiche à mi-hauteur laissait seulement 50 px sous le champ quand la zone visible est basse. La consigne est masquée à ce moment-là et la fiche monte à 15 rem au plus, pour que le champ et au moins un résultat restent visibles. Test e2e à 390 x 420 (clavier simulé par la hauteur).
+- **Limite :** le vrai clavier de l'iPhone n'a pas pu être essayé ; la simulation réduit la zone visible comme le fait le clavier.
