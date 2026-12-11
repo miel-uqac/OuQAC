@@ -41,7 +41,7 @@ export function normalizeText(text) {
     return text
         .normalize('NFKD')                         // « é » devient « e » + accent ; « ｐ », « ﬁ », « ² » reprennent leur forme usuelle
         .replace(/[̀-ͯ]/g, '')          // on retire les accents combinants
-        .replace(/[​-‍⁠﻿­]/g, '') // espaces de largeur nulle, trait d'union conditionnel
+        .replace(/[\u200b-\u200d\u2060\ufeff\u00ad]/g, '') // espaces de largeur nulle, trait d'union conditionnel
         .toLowerCase()
         .replace(/[ßœæøłđı]/g, letter => LETTER_FOLDS[letter])
         .replace(/[‐-―−﹘﹣－]/g, '-')    // tous les tirets (insécable, demi-cadratin, moins...) valent « - »
