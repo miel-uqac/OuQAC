@@ -148,3 +148,12 @@ Question posée : les pavillons autres que le Principal ont-ils la bonne échell
 ## Dix-septième passe (recherche à l'épreuve de la saisie)
 
 `normalizeText` (`shared/js/places.js`), commune à la recherche, aux liens `?depuis=`/`?vers=` et au départ, passe de NFD à NFKD et ramène à une forme unique : majuscules et minuscules, accents, caractères pleine largeur (« Ｐ３ »), ligatures (« ﬁ »), `ß`, `œ`, `æ`, `ø`, `ł`, tous les tirets (insécable, demi-cadratin, cadratin, moins), apostrophes courbes, espaces insécables et espaces de largeur nulle. Un code se trouve toujours avec ou sans espaces, tirets, points ou soulignés (`P3-3`, `p 3 3`, `P3_3`, `p33`). Quatre tests ajoutés dans `tests/places.test.js` (16 façons de taper P3-3, V2-1450, accents, apostrophes, requêtes vides ou numériques). La recherche de l'admin (`admin/js/views/ui.js`) reste celle de l'équipe, non modifiée.
+
+## Dix-huitième passe (le clavier se superpose à la fiche)
+
+Avant, le clavier réduisait la zone visible, donc la fiche rétrécissait (puis il fallait des règles de hauteur spéciales). Maintenant :
+- `communaute/js/viewport.js` (`computeViewport`, testée dans `tests/viewport.test.js`) publie `--vvh` = hauteur de la fenêtre sans le clavier, `--kb` = hauteur du clavier et l'attribut `data-keyboard`. Un clavier est reconnu quand la zone visible perd plus de 120 px sans zoom au pincement.
+- La fiche de recherche du départ, celle de l'arrivée (accueil, au clic dans le champ) et l'aperçu du trajet s'ouvrent à la grande taille (niveau `full`) ; le clavier passe par-dessus sans la redimensionner. Les listes ont un bas de page de la hauteur du clavier, pour défiler jusqu'au dernier résultat.
+- Le champ de recherche est en haut de la fiche : il reste au-dessus du clavier.
+- Android : `interactive-widget=overlays-content` dans la balise viewport pour que Chrome ne redimensionne plus la mise en page.
+- Vérifié dans Chrome avec un clavier de 336 px simulé (la zone visible rétrécit, pas la fenêtre) : taille de la fiche inchangée, champ au-dessus du clavier. **Pas essayé sur un vrai iPhone ni sur Android.**

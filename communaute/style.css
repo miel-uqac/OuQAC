@@ -1726,3 +1726,8 @@ button.route-point:focus-visible { outline: 2px solid var(--accent); outline-off
 @media (max-width: 719px) {
     html[data-compact] .sheet.sheet-mid[data-screen="origin"] { height: min(calc(var(--vvh) * 0.7), 15rem, var(--sheet-max)); }
 }
+
+/* Le clavier se superpose à la fiche (elle ne rétrécit plus) : les listes gardent de la place en bas pour pouvoir
+   défiler au-dessus de lui ; --kb vaut 0 quand le clavier est fermé (voir viewport.js) */
+.screen-home .screen-scroll,
+.screen-origin .screen-scroll { padding-bottom: calc(0.5rem + var(--kb, 0px)); }

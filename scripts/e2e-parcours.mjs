@@ -267,6 +267,20 @@ async function routePointsScenario(chrome, base) {
     check('avec un arrêt : l\'arrêt et la destination finale se touchent', await run(`
         document.getElementById('point-to').click(); const stop = await until(() => screen() === 'origin');
         return stop`));
+    // Clavier de 336 px simulé (la zone visible rétrécit, la fenêtre non) : la fiche garde sa taille, le champ reste au-dessus du clavier
+    await chrome.size(390, 844, true);
+    await chrome.goto(`${base}/communaute/?nosw=1&depuis=P2-1&vers=P3-3`);
+    const before = await run(`await until(() => screen() === 'preview'); await wait(500); return Math.round(document.getElementById('sheet').getBoundingClientRect().height)`);
+    check('aperçu à la grande taille (ni coupé ni réduit)', before > 844 * 0.8, `${before} px`);
+    await run(`document.getElementById('point-from').click(); await until(() => screen() === 'origin'); await wait(600);
+        Object.defineProperty(window.visualViewport, 'height', { get: () => 508, configurable: true });
+        window.visualViewport.dispatchEvent(new Event('resize'));
+        document.getElementById('origin-input').dispatchEvent(new Event('focus')); await wait(700); return 1`);
+    check('clavier ouvert : la fiche de recherche garde sa grande taille', await run(`
+        const h = Math.round(document.getElementById('sheet').getBoundingClientRect().height);
+        return h > 844 * 0.8;`));
+    check('clavier ouvert : le champ reste au-dessus du clavier', await run(`
+        return document.getElementById('origin-input').getBoundingClientRect().bottom < 508 && getComputedStyle(document.documentElement).getPropertyValue('--kb').trim() === '336px';`));
     // Clavier ouvert simulé : zone visible basse
     await chrome.size(390, 420, true);
     await chrome.goto(`${base}/communaute/?nosw=1&depuis=P2-1&vers=P3-3`);
