@@ -272,6 +272,7 @@ export function generateItinerarySteps(route) {
 
     // Étape de départ
     steps.push({
+        type: 'depart',
         text: `Départ de ${nodes[0].userData.name || 'votre position'}`,
         node: nodes[0],
         pathIndex: 0,
@@ -287,8 +288,10 @@ export function generateItinerarySteps(route) {
 
         // Changement d'étage
         if (current.userData.floor !== next.userData.floor) {
-            const transport = (current.userData.type === 'ascenseur' || next.userData.type === 'ascenseur') ? "l'ascenseur" : "les escaliers";
+            const isElevator = current.userData.type === 'ascenseur' || next.userData.type === 'ascenseur';
+            const transport = isElevator ? "l'ascenseur" : "les escaliers";
             steps.push({
+                type: isElevator ? 'ascenseur' : 'escalier',
                 text: `Prendre ${transport} jusqu'au niveau ${next.userData.floor}`,
                 node: current,
                 pathIndex: i,
@@ -300,6 +303,7 @@ export function generateItinerarySteps(route) {
         // Changement d'environnement
         if (path.userData.type !== currentEnvironment) {
             steps.push({
+                type: path.userData.type === 'outdoor' ? 'sortie' : 'entree',
                 text: path.userData.type === 'outdoor' ? `Sortir du bâtiment` : `Entrer dans le bâtiment`,
                 node: current,
                 pathIndex: i,
@@ -320,13 +324,15 @@ export function generateItinerarySteps(route) {
                 while (diff < -180) diff += 360;
 
                 let turnInstruction = null;
-                if (diff >= 30 && diff <= 150) turnInstruction = "Tourner à gauche";
-                else if (diff <= -30 && diff >= -150) turnInstruction = "Tourner à droite";
-                else if (diff > 150 || diff < -150) turnInstruction = "Faire demi-tour";
+                let turnType = null;
+                if (diff >= 30 && diff <= 150) { turnInstruction = "Tourner à gauche"; turnType = 'gauche'; }
+                else if (diff <= -30 && diff >= -150) { turnInstruction = "Tourner à droite"; turnType = 'droite'; }
+                else if (diff > 150 || diff < -150) { turnInstruction = "Faire demi-tour"; turnType = 'demi-tour'; }
 
                 if (turnInstruction) {
                     const locationContext = current.userData.name ? ` près de ${current.userData.name}` : '';
                     steps.push({
+                        type: turnType,
                         text: `${turnInstruction}${locationContext}`,
                         node: current,
                         pathIndex: i,
@@ -341,6 +347,7 @@ export function generateItinerarySteps(route) {
             const lastStep = steps.length > 0 ? steps[steps.length - 1].text : "";
             if (!lastStep.includes(`près de ${next.userData.name}`)) {
                 steps.push({
+                    type: 'repere',
                     text: `Avancer jusqu'à ${next.userData.name}`,
                     node: current,
                     pathIndex: i,
@@ -354,6 +361,7 @@ export function generateItinerarySteps(route) {
         // ne rejoint plus tous les nœuds.
         if (steps.length === stepsBefore) {
             steps.push({
+                type: 'tout-droit',
                 text: "Continuer tout droit",
                 node: current,
                 pathIndex: i,
@@ -364,6 +372,7 @@ export function generateItinerarySteps(route) {
 
     // L'arrivée
     steps.push({
+        type: 'arrivee',
         text: `Arrivée à ${nodes[nodes.length - 1].userData.name || 'votre destination'}`,
         node: nodes[nodes.length - 1],
         pathIndex: paths.length - 1,
