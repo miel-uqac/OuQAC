@@ -31,6 +31,7 @@ export const state = {
     // Variables pour l'itinéraire
     startNode: null,
     endNode: null,
+    fullRoutePaths: [],   // tous les tronçons de l'itinéraire calculé (avant progression)
     activeRouteNodes: [], // Contiendra les  nœuds du chemin
     activeRoutePaths: [],  // Contiendra les paths du chemin
 
