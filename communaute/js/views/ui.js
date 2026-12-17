@@ -67,18 +67,38 @@ export function hideDataError() {
 // ==========================================
 // TOASTS (remplacent les alert() bloquants)
 // ==========================================
+const TOAST_DURATION = 3500;
+
+// Programme la disparition d'un toast (le minuteur est stocké sur l'élément
+// pour pouvoir être relancé quand le même message est redemandé).
+function scheduleToastHide(toast) {
+    clearTimeout(toast._hideTimer);
+    toast._hideTimer = setTimeout(() => {
+        toast.classList.remove('visible');
+        setTimeout(() => toast.remove(), 350);
+    }, TOAST_DURATION);
+}
+
 export function showToast(message, type = 'info') {
     const container = document.getElementById('toast-container');
     if (!container) return;
+
+    // Déduplication par message : un même texte déjà affiché est réutilisé
+    // et son minuteur relancé, au lieu d'empiler des toasts identiques.
+    const existing = Array.from(container.children).find(el => el.dataset.message === message);
+    if (existing) {
+        scheduleToastHide(existing);
+        return existing;
+    }
+
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
     toast.textContent = message;
+    toast.dataset.message = message;
     container.appendChild(toast);
     requestAnimationFrame(() => toast.classList.add('visible'));
-    setTimeout(() => {
-        toast.classList.remove('visible');
-        setTimeout(() => toast.remove(), 350);
-    }, 3500);
+    scheduleToastHide(toast);
+    return toast;
 }
 
 // Rendu des résultats de recherche
