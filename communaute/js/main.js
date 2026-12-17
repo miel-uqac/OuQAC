@@ -326,7 +326,7 @@ document.addEventListener('DOMContentLoaded', () => {
             UI.updateFloorMenuUI(step.node.userData.floor);
         }
 
-        state.activeRoutePaths = routeOverlay.fullRoutePaths.slice(step.pathIndex);
+        state.activeRoutePaths = state.fullRoutePaths.slice(step.pathIndex);
         filterMapElements(state.currentFloor);
         map.flyTo(step.node.getLatLng(), 19, {duration: 0.5});
         /*mapElement.style.transform = step.angle !== 0 ? `rotate(${step.angle}deg)` : `rotate(0deg)`;*/
@@ -342,7 +342,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.getElementById('btn-quit-navigation').addEventListener('click', () => {
         UI.toggleNavigationMode(false);
-        state.activeRoutePaths = routeOverlay.fullRoutePaths; // Restaure la ligne
+        state.activeRoutePaths = state.fullRoutePaths; // Restaure la ligne
         filterMapElements(state.currentFloor);
         openRouteOverlay(); 
     });
@@ -353,7 +353,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const route = RouteCtrl.calculateRoute(state.startNode, state.endNode);
         if (route) {
             state.activeRouteNodes = route.nodes;
-            routeOverlay.fullRoutePaths = route.paths;
+            state.fullRoutePaths = route.paths;
             state.activeRoutePaths = route.paths;
 
             currentSteps = RouteCtrl.generateItinerarySteps(route);
