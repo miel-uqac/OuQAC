@@ -47,5 +47,13 @@ export function renderNode(nodeData) {
     });
 
     marker.userData = nodeData;
+
+    // Référence directe au div de l'icône une fois le marqueur posé sur la
+    // carte : évite les getElement().querySelector('div') à chaque rendu.
+    marker.on('add', () => {
+        const el = marker.getElement();
+        marker._iconDiv = el ? el.firstElementChild : null;
+    });
+
     state.nodes.push(marker);
 }
