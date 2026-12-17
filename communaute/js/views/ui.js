@@ -56,7 +56,11 @@ export function showDataError(message, onRetry) {
     const banner = document.getElementById('data-error');
     document.getElementById('data-error-text').textContent = message;
     const btnRetry = document.getElementById('btn-retry-load');
-    btnRetry.onclick = () => onRetry();
+    // addEventListener plutôt qu'onclick : on retire l'ancien ecouteur pour
+    // ne jamais empiler les tentatives si la banniere est reaffichee.
+    if (btnRetry._retryHandler) btnRetry.removeEventListener('click', btnRetry._retryHandler);
+    btnRetry._retryHandler = () => onRetry();
+    btnRetry.addEventListener('click', btnRetry._retryHandler);
     banner.classList.remove('hidden');
 }
 
