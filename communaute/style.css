@@ -425,6 +425,19 @@ html, body {
     font-size: 1.05rem;
 }
 
+.btn-alt {
+    background-color: transparent;
+    color: var(--primary-color);
+    border: 2px solid var(--primary-color);
+    border-radius: 30px;
+    padding: 12px;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    width: 100%;
+    margin-top: 10px;
+}
+
 .btn-primary {
     background-color: var(--primary-black);
     color: var(--text-inverse);

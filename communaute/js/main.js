@@ -347,23 +347,40 @@ document.addEventListener('DOMContentLoaded', () => {
         openRouteOverlay(); 
     });
 
+    // Démarre le guidage sur un itinéraire donné (premier ou alternatif)
+    const launchRoute = (route) => {
+        state.activeRouteNodes = route.nodes;
+        routeOverlay.fullRoutePaths = route.paths;
+        state.activeRoutePaths = route.paths;
+
+        currentSteps = RouteCtrl.generateItinerarySteps(route);
+        activeStepIndex = 0;
+
+        document.getElementById('btn-other-route').classList.remove('hidden');
+        UI.toggleNavigationMode(true); // Cache tout le bas et ouvre le GPS
+        updateNavigationUI();
+    };
+
     document.getElementById('btn-lets-go').addEventListener('click', () => {
         if (!state.startNode || !state.endNode) return UI.showToast("Veuillez définir un départ et une arrivée.", 'warning');
 
         const route = RouteCtrl.calculateRoute(state.startNode, state.endNode);
         if (route) {
-            state.activeRouteNodes = route.nodes;
-            routeOverlay.fullRoutePaths = route.paths;
-            state.activeRoutePaths = route.paths;
-
-            currentSteps = RouteCtrl.generateItinerarySteps(route);
-            activeStepIndex = 0;
-
-            UI.toggleNavigationMode(true); // Cache tout le bas et ouvre le GPS
-            updateNavigationUI();
+            launchRoute(route);
         } else {
             UI.showToast("Aucun itinéraire trouvé.", 'error');
         }
+    });
+
+    // Second itinéraire proposé : on écarte le tronçon le plus coûteux du trajet
+    document.getElementById('btn-other-route').addEventListener('click', () => {
+        if (!state.startNode || !state.endNode) return;
+
+        const alternative = RouteCtrl.calculateAlternativeRoute(state.startNode, state.endNode);
+        if (!alternative) return UI.showToast("Aucun autre chemin trouvé.", 'info');
+
+        launchRoute(alternative);
+        UI.showToast("Autre chemin proposé.", 'info');
     });
 
     // ==========================================
