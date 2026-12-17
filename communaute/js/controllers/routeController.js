@@ -58,7 +58,7 @@ function buildNodeIndex() {
 }
 
 // Construit la liste d'adjacence
-function buildGraph(nodeById = buildNodeIndex()) {
+function buildGraph(nodeById = buildNodeIndex(), excludePathIds = null) {
     const graph = new Map();
 
     // Initialise un tableau vide pour chaque nœud
@@ -68,6 +68,9 @@ function buildGraph(nodeById = buildNodeIndex()) {
 
     // Remplit les tableaux avec les connexions
     state.paths.forEach(path => {
+        // Tronçon écarté lors d'une recherche de trajet alternatif
+        if (excludePathIds && excludePathIds.has(path.userData.id)) return;
+
         const u = path.userData.startNode;
         const v = path.userData.endNode;
         const nodeA = nodeById.get(u);
@@ -169,11 +172,11 @@ class MinHeap {
 }
 
 // L'algorithme A*
-export function calculateRoute(startNode, endNode) {
+export function calculateRoute(startNode, endNode, options = {}) {
     if (!startNode || !endNode) return null;
 
     const nodeById = buildNodeIndex();
-    const graph = buildGraph(nodeById);
+    const graph = buildGraph(nodeById, options.excludePathIds || null);
     const startId = startNode.userData.id;
     const endId = endNode.userData.id;
 
@@ -229,6 +232,37 @@ export function calculateRoute(startNode, endNode) {
     }
 
     return null; // Aucun chemin possible trouvé
+}
+
+// Trajet alternatif : second A* qui écarte le tronçon le plus coûteux du
+// premier itinéraire (le goulot), pour proposer un autre chemin à l'utilisateur.
+export function calculateAlternativeRoute(startNode, endNode) {
+    const first = calculateRoute(startNode, endNode);
+    if (!first || first.paths.length === 0) return null;
+
+    // Coût approché de chaque tronçon : distance + pénalité de changement de niveau
+    const nodeById = buildNodeIndex();
+    let bottleneck = null;
+    let worst = -Infinity;
+    for (const path of first.paths) {
+        const a = nodeById.get(path.userData.startNode);
+        const b = nodeById.get(path.userData.endNode);
+        let cost = parseFloat(path.userData.distance) || 1;
+        if (a && b && String(a.userData.floor) !== String(b.userData.floor)) {
+            cost += (a.userData.type === 'ascenseur' || b.userData.type === 'ascenseur') ? 60 : 50;
+        }
+        if (cost > worst) {
+            worst = cost;
+            bottleneck = path;
+        }
+    }
+    if (!bottleneck) return null;
+
+    const second = calculateRoute(startNode, endNode, {
+        excludePathIds: new Set([bottleneck.userData.id])
+    });
+    if (!second || second.paths.length === 0) return null;
+    return second;
 }
 
 // Remonte à l'envers depuis l'arrivée pour lister les étapes
