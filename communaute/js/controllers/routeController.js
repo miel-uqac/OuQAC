@@ -251,7 +251,8 @@ function reconstructPath(cameFrom, currentId) {
 // ==========================================
 export function generateItinerarySteps(route) {
     const steps = [];
-    const nodes = route.nodes.map(id => state.nodes.find(n => n.userData.id === id));
+    const nodeById = buildNodeIndex();
+    const nodes = route.nodes.map(id => nodeById.get(id));
     const paths = route.paths;
 
     if (nodes.length < 2) return steps;
