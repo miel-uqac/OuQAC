@@ -139,18 +139,24 @@ export function updateNavigationCard(step, index, totalSteps) {
     const btnPrevStep = document.getElementById('btn-prev-step');
     const btnNextStep = document.getElementById('btn-next-step');
 
-    const stepText = step.text.toLowerCase();
-    
-    let iconClass = "fa-person-walking";
-    let title = "Continuer";
+    // Le type est fourni par le moteur ; le texte ne sert plus qu'à l'affichage
+    const STEP_ICONS = {
+        'depart': { icon: 'fa-location-dot', title: 'Départ' },
+        'arrivee': { icon: 'fa-flag-checkered', title: 'Arrivée' },
+        'ascenseur': { icon: 'fa-elevator', title: 'Changement de niveau' },
+        'escalier': { icon: 'fa-stairs', title: 'Changement de niveau' },
+        'gauche': { icon: 'fa-arrow-turn-down fa-rotate-90', title: 'Tourner à gauche' },
+        'droite': { icon: 'fa-arrow-turn-up fa-rotate-90', title: 'Tourner à droite' },
+        'demi-tour': { icon: 'fa-arrow-rotate-left', title: 'Faire demi-tour' },
+        'entree': { icon: 'fa-door-open', title: 'Entrer' },
+        'sortie': { icon: 'fa-door-open', title: 'Sortir' },
+        'repere': { icon: 'fa-location-arrow', title: 'Continuer' },
+        'tout-droit': { icon: 'fa-person-walking', title: 'Continuer' }
+    };
 
-    if (stepText.includes("départ")) { iconClass = "fa-location-dot"; title = "Départ"; }
-    else if (stepText.includes("arrivée")) { iconClass = "fa-flag-checkered"; title = "Arrivée"; }
-    else if (stepText.includes("ascenseur")) { iconClass = "fa-elevator"; title = "Changement de niveau"; }
-    else if (stepText.includes("escalier")) { iconClass = "fa-stairs"; title = "Changement de niveau"; }
-    else if (stepText.includes("gauche")) { iconClass = "fa-arrow-turn-down fa-rotate-90"; title = "Tourner à gauche"; }
-    else if (stepText.includes("droite")) { iconClass = "fa-arrow-turn-up fa-rotate-90"; title = "Tourner à droite"; }
-    else if (stepText.includes("sortir") || stepText.includes("entrer")) { iconClass = "fa-door-open"; title = "Porte"; }
+    const known = STEP_ICONS[step.type];
+    const iconClass = known ? known.icon : 'fa-person-walking';
+    const title = known ? known.title : 'Continuer';
 
     stepIcon.className = `fa-solid ${iconClass}`;
     stepTitle.textContent = title;
