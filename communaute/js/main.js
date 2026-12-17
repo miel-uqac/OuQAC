@@ -400,4 +400,14 @@ document.addEventListener('DOMContentLoaded', () => {
         envGroupBtns[0].classList.remove('active');
         state.routePrefEnvironment = 'indoor';
     });
+
+    // Préférence de changement de niveau : escaliers ou ascenseur
+    const verticalBtns = document.querySelectorAll('#vertical-options .toggle-btn');
+    verticalBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            verticalBtns.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.routePrefVertical = btn.dataset.vertical;
+        });
+    });
 });
