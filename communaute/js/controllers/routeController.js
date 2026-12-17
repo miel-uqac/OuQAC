@@ -94,10 +94,17 @@ function buildGraph(nodeById = buildNodeIndex()) {
         // par son temps d'attente ; en PMR les escaliers sont déjà exclus plus haut.
         if (nodeA && nodeB && String(nodeA.userData.floor) !== String(nodeB.userData.floor)) {
             const isElevator = nodeA.userData.type === 'ascenseur' || nodeB.userData.type === 'ascenseur';
+            // La préférence de l'utilisateur décide quel moyen de changement de
+            // niveau est favorisé (en PMR, les escaliers sont déjà exclus plus haut).
+            const preferElevator = state.routePrefVertical === 'ascenseur';
             if (isElevator) {
-                cost += FLOOR_CHANGE_COST.ascenseurBase;
+                cost += preferElevator
+                    ? FLOOR_CHANGE_COST.escalierBase
+                    : FLOOR_CHANGE_COST.ascenseurBase;
             } else {
-                cost = cost * FLOOR_CHANGE_COST.escalierFactor + FLOOR_CHANGE_COST.escalierBase;
+                cost = preferElevator
+                    ? cost * FLOOR_CHANGE_COST.escalierFactor + FLOOR_CHANGE_COST.ascenseurBase
+                    : cost * FLOOR_CHANGE_COST.escalierFactor + FLOOR_CHANGE_COST.escalierBase;
             }
         }
 

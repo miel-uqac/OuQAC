@@ -36,5 +36,6 @@ export const state = {
 
     // Préférences de l'itinéraire
     routePrefPmr: false,           // false = marche, true = fauteuil
-    routePrefEnvironment: 'indoor' // 'indoor' ou 'outdoor'
+    routePrefEnvironment: 'indoor', // 'indoor' ou 'outdoor'
+    routePrefVertical: 'escalier'  // 'escalier' ou 'ascenseur' (priorité de changement de niveau)
 };
