@@ -35,46 +35,86 @@ export function setFloor(floorId) {
     updateFloorOverlays(map, allOverlays, CONFIG.PLANS, floorId);
 }
 
+// Index par étage et couches actuellement affichées : le filtrage ne parcourt
+// plus tout le state à chaque changement d'étage ou d'étape de guidage.
+let nodesByFloor = null;
+let pathsByFloor = null;
+const displayedNodes = new Set();
+const displayedPaths = new Set();
+
+// Reconstruit les index après un (re)chargement du graphe
+export function rebuildFloorIndexes() {
+    const nodeById = new Map();
+    nodesByFloor = new Map();
+    pathsByFloor = new Map();
+
+    for (const node of state.nodes) {
+        nodeById.set(node.userData.id, node);
+        const floor = String(node.userData.floor);
+        if (!nodesByFloor.has(floor)) nodesByFloor.set(floor, []);
+        nodesByFloor.get(floor).push(node);
+    }
+
+    for (const path of state.paths) {
+        const floors = new Set();
+        const a = nodeById.get(path.userData.startNode);
+        const b = nodeById.get(path.userData.endNode);
+        if (a) floors.add(String(a.userData.floor));
+        if (b) floors.add(String(b.userData.floor));
+        for (const floor of floors) {
+            if (!pathsByFloor.has(floor)) pathsByFloor.set(floor, []);
+            pathsByFloor.get(floor).push(path);
+        }
+    }
+
+    displayedNodes.clear();
+    displayedPaths.clear();
+}
+
 // Fonction de filtrage (Spécifique Communauté)
 export function filterMapElements(floorId) {
-    // Filtrage des nœuds
-    state.nodes.forEach(node => {
-        const isTarget = state.targetNode === node;
-        const isStart = state.startNode === node;
-        const isEnd = state.endNode === node;
-        const inRoute = state.activeRouteNodes.includes(node.userData.id);
+    const key = String(floorId);
 
-        // On affiche si c'est la cible OU dans l'itinéraire, ET que c'est sur le bon étage
-        if ((isTarget || isStart || isEnd || inRoute) && String(node.userData.floor) === String(floorId)) {
-            if (!map.hasLayer(node)) node.addTo(map);
-        } else {
-            map.removeLayer(node);
-        }
-    });
+    // --- Nœuds ---
+    // Avec index : on ne parcourt que les nœuds de l'étage demandé, puis on
+    // retire les couches affichées qui ne sont plus dans la cible.
+    const nodeCandidates = nodesByFloor ? (nodesByFloor.get(key) || []) : state.nodes;
+    const routeNodeIds = new Set(state.activeRouteNodes);
+    const targetNodes = new Set();
 
-    // Filtrage des chemins (Tracé du GPS)
-    state.paths.forEach(path => {
-        const inRoute = state.activeRoutePaths.includes(path);
-        
-        // On n'affiche que les chemins qui font partie de l'itinéraire calculé
-        if (inRoute) {
-            const startNode = state.nodes.find(n => n.userData.id === path.userData.startNode);
-            const endNode = state.nodes.find(n => n.userData.id === path.userData.endNode);
-            
-            const startFloor = startNode ? String(startNode.userData.floor) : null;
-            const endFloor = endNode ? String(endNode.userData.floor) : null;
+    for (const node of nodeCandidates) {
+        if (nodesByFloor && String(node.userData.floor) !== key) continue;
+        const wanted = state.targetNode === node || state.startNode === node ||
+            state.endNode === node || routeNodeIds.has(node.userData.id);
+        if (wanted) targetNodes.add(node);
+    }
 
-            if (startFloor === String(floorId) || endFloor === String(floorId)) {
-                if (!map.hasLayer(path)) path.addTo(map);
-                
-                // On stylise le chemin actif
-                path.setStyle({ color: '#ff6b00', weight: 6, opacity: 1, dashArray: null });
-                path.bringToFront();
-            } else {
-                map.removeLayer(path);
-            }
-        } else {
-            map.removeLayer(path);
-        }
-    });
+    for (const node of displayedNodes) {
+        if (!targetNodes.has(node)) map.removeLayer(node);
+    }
+    for (const node of targetNodes) {
+        if (!map.hasLayer(node)) node.addTo(map);
+    }
+    displayedNodes.clear();
+    for (const node of targetNodes) displayedNodes.add(node);
+
+    // --- Chemins (tracé du GPS) ---
+    const activePaths = new Set(state.activeRoutePaths);
+    const pathCandidates = pathsByFloor ? (pathsByFloor.get(key) || []) : state.paths;
+    const targetPaths = new Set();
+
+    for (const path of pathCandidates) {
+        if (!activePaths.has(path)) continue;
+        targetPaths.add(path);
+        if (!map.hasLayer(path)) path.addTo(map);
+        // On stylise le chemin actif
+        path.setStyle({ color: '#ff6b00', weight: 6, opacity: 1, dashArray: null });
+        path.bringToFront();
+    }
+
+    for (const path of displayedPaths) {
+        if (!targetPaths.has(path)) map.removeLayer(path);
+    }
+    displayedPaths.clear();
+    for (const path of targetPaths) displayedPaths.add(path);
 }
