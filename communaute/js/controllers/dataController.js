@@ -33,7 +33,7 @@ import * as NodeCtrl from './nodeController.js';
 import * as PathCtrl from './pathController.js';
 import * as UI from '../views/ui.js';
 import { state } from '../state.js';
-import { filterMapElements } from '../map.js';
+import { filterMapElements, rebuildFloorIndexes } from '../map.js';
 
 export async function loadGraphData() {
     // Indicateur de chargement tant que la recherche n'est pas prête
@@ -59,6 +59,9 @@ export async function loadGraphData() {
         if (data.paths) {
             data.paths.forEach(pathData => PathCtrl.renderPath(pathData));
         }
+
+        // Index par étage reconstruits une fois le graphe en mémoire
+        rebuildFloorIndexes();
 
         // On filtre pour n'afficher que le RDC au chargement
         filterMapElements(state.currentFloor);
